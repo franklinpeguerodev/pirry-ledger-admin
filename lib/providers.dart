@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 import 'package:pirry_ledger_admin/features/users/data/users_repository.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permissions_repository.dart';
+import 'package:pirry_ledger_admin/features/products/data/products_repository.dart';
 
 final usersRepositoryProvider = Provider<UsersRepository>((ref) {
   return UsersRepository(ref.read(apiClientProvider));
@@ -10,4 +11,8 @@ final usersRepositoryProvider = Provider<UsersRepository>((ref) {
 
 final permissionsRepositoryProvider = Provider<PermissionsRepository>((ref) {
   return PermissionsRepository(ref.read(apiClientProvider));
+});
+
+final productsRepositoryProvider = Provider<ProductsRepository>((ref) {
+  return ProductsRepository(ref.read(apiClientProvider));
 });

@@ -33,7 +33,7 @@ dependencies:
   pirry_ledger_core:
     git:
       url: https://github.com/franklinpeguerodev/pirry-ledger-core.git
-      ref: v1.0.0
+      ref: v1.0.1
   flutter_riverpod: ^2.6.1
   go_router: ^14.2.0
 

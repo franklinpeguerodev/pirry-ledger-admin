@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 import 'package:pirry_ledger_admin/features/auth/presentation/login_screen.dart';
 import 'package:pirry_ledger_admin/features/users/presentation/users_screen.dart';
+import 'package:pirry_ledger_admin/features/products/presentation/products_screen.dart';
 import 'package:pirry_ledger_admin/features/permissions/presentation/permissions_screen.dart';
 import 'package:pirry_ledger_admin/features/auth/presentation/change_password_screen.dart';
 import 'package:pirry_ledger_admin/shared/widgets/blocked_screen.dart';
@@ -29,6 +30,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/users',
         builder: (context, state) => const UsersScreen(),
+      ),
+      GoRoute(
+        path: '/products',
+        builder: (context, state) => const ProductsScreen(),
       ),
       GoRoute(
         path: '/permissions',
