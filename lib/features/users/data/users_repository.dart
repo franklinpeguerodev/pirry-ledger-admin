@@ -28,4 +28,32 @@ class UsersRepository {
   Future<void> forceReset(String id) async {
     await _client.post('/api/admin/users/$id/force-reset');
   }
+
+  Future<void> createUser({
+    required String name,
+    required String email,
+    required String password,
+    required String branchId,
+  }) async {
+    await _client.post(
+      '/api/admin/users',
+      body: {
+        'name': name,
+        'email': email,
+        'password': password,
+        'branchId': branchId,
+      },
+    );
+  }
+
+  Future<void> unlock(String id) async {
+    await _client.post('/api/admin/users/$id/unlock');
+  }
+
+  Future<void> assignBranch(String id, String branchId) async {
+    await _client.post(
+      '/api/admin/users/$id/branch',
+      body: {'branchId': branchId},
+    );
+  }
 }
