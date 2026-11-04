@@ -102,6 +102,126 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
   }
 
+  Future<void> _createUser() async {
+    final nameCtrl = TextEditingController();
+    final emailCtrl = TextEditingController();
+    final passCtrl = TextEditingController();
+    String? branchId;
+    List<BranchOption> branches = [];
+    try {
+      final raw = await ref.read(apiClientProvider).get('/api/admin/branches');
+      branches = (raw as List<dynamic>)
+          .map((e) => BranchOption.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {}
+    if (!mounted) return;
+    // Branch import
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          title: const Text('Nuevo usuario estandar'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nombre')),
+              TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email')),
+              TextField(controller: passCtrl, decoration: const InputDecoration(labelText: 'Contrasena'), obscureText: true),
+              DropdownButton<String>(
+                value: branchId,
+                hint: const Text('Sucursal'),
+                items: branches
+                    .map((b) => DropdownMenuItem(value: b.id, child: Text(b.name)))
+                    .toList(),
+                onChanged: (v) => setSt(() => branchId = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    if (branchId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Selecciona una sucursal.')));
+      }
+      return;
+    }
+    try {
+      await ref.read(usersRepositoryProvider).createUser(
+            name: nameCtrl.text.trim(),
+            email: emailCtrl.text.trim(),
+            password: passCtrl.text,
+            branchId: branchId!,
+          );
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
+      );
+    }
+  }
+
+  Future<void> _unlock(ListedUser user) async {
+    try {
+      await ref.read(usersRepositoryProvider).unlock(user.id);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usuario desbloqueado.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
+      );
+    }
+  }
+
+  Future<void> _assignBranch(ListedUser user) async {
+    List<BranchOption> branches = [];
+    try {
+      final raw = await ref.read(apiClientProvider).get('/api/admin/branches');
+      branches = (raw as List<dynamic>)
+          .map((e) => BranchOption.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {}
+    if (!mounted) return;
+    String? selected;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) => AlertDialog(
+          title: const Text('Asignar sucursal'),
+          content: DropdownButton<String>(
+            value: selected,
+            items: branches
+                .map((b) => DropdownMenuItem(value: b.id, child: Text(b.name)))
+                .toList(),
+            onChanged: (v) => setSt(() => selected = v),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Asignar')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || selected == null) return;
+    try {
+      await ref.read(usersRepositoryProvider).assignBranch(user.id, selected!);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sucursal asignada.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
+      );
+    }
+  }
+
   Future<void> _forceReset(ListedUser user) async {
     final confirm = await showDialog<bool>(
       context: context,
@@ -162,6 +282,10 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           ),
         ],
       ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _createUser,
+        child: const Icon(Icons.person_add),
+      ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
@@ -198,6 +322,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                                     if (value == 'role') _changeRole(u);
                                     if (value == 'toggle') _toggleActive(u);
                                     if (value == 'reset') _forceReset(u);
+                                    if (value == 'unlock') _unlock(u);
+                                    if (value == 'assign') _assignBranch(u);
                                   },
                                   itemBuilder: (ctx) => [
                                     const PopupMenuItem(
@@ -212,6 +338,14 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                                       value: 'reset',
                                       child: Text('Forzar restablecimiento'),
                                     ),
+                                    const PopupMenuItem(
+                                      value: 'unlock',
+                                      child: Text('Desbloquear'),
+                                    ),
+                                    const PopupMenuItem(
+                                      value: 'assign',
+                                      child: Text('Asignar sucursal'),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -222,4 +356,15 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                     ),
     );
   }
+}
+class BranchOption {
+  const BranchOption({required this.id, required this.name});
+
+  factory BranchOption.fromJson(Map<String, dynamic> json) => BranchOption(
+        id: json['id'] as String,
+        name: json['name'] as String? ?? '',
+      );
+
+  final String id;
+  final String name;
 }
