@@ -146,6 +146,11 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
             onPressed: () => context.push('/products'),
           ),
           IconButton(
+            icon: const Icon(Icons.store),
+            tooltip: 'Sucursales',
+            onPressed: () => context.push('/branches'),
+          ),
+          IconButton(
             icon: const Icon(Icons.lock_reset),
             tooltip: 'Cambiar mi contrasena',
             onPressed: () => context.push('/change-password'),
