@@ -4,9 +4,14 @@ import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dar
 import 'package:pirry_ledger_admin/features/users/data/users_repository.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permissions_repository.dart';
 import 'package:pirry_ledger_admin/features/products/data/products_repository.dart';
+import 'package:pirry_ledger_admin/features/branches/data/branches_repository.dart';
 
 final usersRepositoryProvider = Provider<UsersRepository>((ref) {
   return UsersRepository(ref.read(apiClientProvider));
+});
+
+final branchesRepositoryProvider = Provider<BranchesRepository>((ref) {
+  return BranchesRepository(ref.read(apiClientProvider));
 });
 
 final permissionsRepositoryProvider = Provider<PermissionsRepository>((ref) {
