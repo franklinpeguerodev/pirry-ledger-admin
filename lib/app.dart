@@ -7,6 +7,8 @@ import 'package:pirry_ledger_admin/features/auth/presentation/login_screen.dart'
 import 'package:pirry_ledger_admin/features/users/presentation/users_screen.dart';
 import 'package:pirry_ledger_admin/features/products/presentation/products_screen.dart';
 import 'package:pirry_ledger_admin/features/branches/presentation/branches_screen.dart';
+import 'package:pirry_ledger_admin/features/invoices/presentation/invoices_screen.dart';
+import 'package:pirry_ledger_admin/features/invoices/presentation/invoice_detail_screen.dart';
 import 'package:pirry_ledger_admin/features/permissions/presentation/permissions_screen.dart';
 import 'package:pirry_ledger_admin/features/auth/presentation/change_password_screen.dart';
 import 'package:pirry_ledger_admin/shared/widgets/blocked_screen.dart';
@@ -39,6 +41,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/branches',
         builder: (context, state) => const BranchesScreen(),
+      ),
+      GoRoute(
+        path: '/invoices',
+        builder: (context, state) => const InvoicesScreen(),
+      ),
+      GoRoute(
+        path: '/invoices/:id',
+        builder: (context, state) => InvoiceDetailScreen(id: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/permissions',
