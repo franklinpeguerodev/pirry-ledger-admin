@@ -65,6 +65,28 @@ clave intermedia cambia con mucha menos frecuencia. Si la conexion falla por
 - Con un hash incorrecto (prueba): la conexion falla con `HandshakeException`.
   Cambiar un caracter del hash, confirmar el fallo y restaurar el hash correcto.
 
+## Fotos del catalogo
+
+Cada producto puede tener una foto. Solo el Administrador la sube, la
+reemplaza o la quita, y el backend es el que valida el archivo, le quita los
+metadatos y decide su version (ADR 015).
+
+- En la lista de productos, el icono de la camara abre el menu de la foto:
+  **Tomar foto**, **Elegir de la galeria** y, si el producto ya tiene foto,
+  **Quitar foto**.
+- La app reduce la imagen antes de subirla (ancho maximo 1920 px, calidad
+  85) y avisa si todavia pesa mas de 5 MB, que es el limite del backend.
+- El archivo viaja como `multipart/form-data` en el campo `file`.
+- Las fotos son privadas: se descargan con una URL firmada que caduca a los
+  15 minutos, sin mandarle el token de la sesion a Cloudflare. Por eso la
+  app guarda una copia local y se sincroniza sola al abrir la pantalla.
+- La copia local se valida con el `sha256` que da el servidor: si no
+  coincide, la foto se descarta.
+
+El pinning de certificado de la seccion siguiente aplica solo al backend. Las
+fotos se descargan de Cloudflare R2, que usa el almacen de confianza del
+sistema.
+
 ## Acceso
 
 Solo usuarios con rol `Administrator` pueden usar la app. Un usuario `Standard`
