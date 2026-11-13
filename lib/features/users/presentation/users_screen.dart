@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
+import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
@@ -72,7 +73,9 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         await ref.read(authControllerProvider.notifier).logout();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Tu rol cambio. Inicia sesion de nuevo.')),
+            const SnackBar(
+              content: Text('Tu rol cambio. Inicia sesion de nuevo.'),
+            ),
           );
         }
         return;
@@ -124,22 +127,40 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nombre')),
-              TextField(controller: emailCtrl, decoration: const InputDecoration(labelText: 'Email')),
-              TextField(controller: passCtrl, decoration: const InputDecoration(labelText: 'Contrasena'), obscureText: true),
+              TextField(
+                controller: nameCtrl,
+                decoration: const InputDecoration(labelText: 'Nombre'),
+              ),
+              TextField(
+                controller: emailCtrl,
+                decoration: const InputDecoration(labelText: 'Email'),
+              ),
+              TextField(
+                controller: passCtrl,
+                decoration: const InputDecoration(labelText: 'Contrasena'),
+                obscureText: true,
+              ),
               DropdownButton<String>(
                 value: branchId,
                 hint: const Text('Sucursal'),
                 items: branches
-                    .map((b) => DropdownMenuItem(value: b.id, child: Text(b.name)))
+                    .map(
+                      (b) => DropdownMenuItem(value: b.id, child: Text(b.name)),
+                    )
                     .toList(),
                 onChanged: (v) => setSt(() => branchId = v),
               ),
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Crear'),
+            ),
           ],
         ),
       ),
@@ -147,12 +168,16 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     if (ok != true) return;
     if (branchId == null) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Selecciona una sucursal.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Selecciona una sucursal.')),
+        );
       }
       return;
     }
     try {
-      await ref.read(usersRepositoryProvider).createUser(
+      await ref
+          .read(usersRepositoryProvider)
+          .createUser(
             name: nameCtrl.text.trim(),
             email: emailCtrl.text.trim(),
             password: passCtrl.text,
@@ -171,7 +196,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     try {
       await ref.read(usersRepositoryProvider).unlock(user.id);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Usuario desbloqueado.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Usuario desbloqueado.')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -203,8 +229,14 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
             onChanged: (v) => setSt(() => selected = v),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Asignar')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Asignar'),
+            ),
           ],
         ),
       ),
@@ -213,7 +245,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     try {
       await ref.read(usersRepositoryProvider).assignBranch(user.id, selected!);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Sucursal asignada.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Sucursal asignada.')));
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -227,10 +260,18 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Forzar restablecimiento'),
-        content: Text('Forzar restablecimiento de contrasena para ${user.name}?'),
+        content: Text(
+          'Forzar restablecimiento de contrasena para ${user.name}?',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirmar')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Confirmar'),
+          ),
         ],
       ),
     );
@@ -252,123 +293,205 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Usuarios'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.assignment),
-            tooltip: 'Permisos',
-            onPressed: () => context.push('/permissions'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.inventory_2),
-            tooltip: 'Productos',
-            onPressed: () => context.push('/products'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.store),
-            tooltip: 'Sucursales',
-            onPressed: () => context.push('/branches'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.receipt_long),
-            tooltip: 'Facturas',
-            onPressed: () => context.push('/invoices'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.lock_reset),
-            tooltip: 'Cambiar mi contrasena',
-            onPressed: () => context.push('/change-password'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Cerrar sesion',
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton(
+      appBar: AppBar(title: const Text('Usuarios')),
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _createUser,
-        child: const Icon(Icons.person_add),
+        icon: const Icon(Icons.person_add_alt_1_rounded),
+        label: const Text('Nuevo usuario'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('Reintentar')),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Reintentar'),
                   ),
-                )
-              : _users.isEmpty
-                  ? const Center(child: Text('Sin usuarios.'))
-                  : RefreshIndicator(
-                      onRefresh: _load,
-                      child: ListView.builder(
-                        itemCount: _users.length,
-                        itemBuilder: (ctx, i) {
-                          final u = _users[i];
-                          return ListTile(
-                            title: Text(u.name),
-                            subtitle: Text('${u.email} - ${u.role}'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  u.active ? Icons.check_circle : Icons.block,
-                                  color: u.active ? Colors.green : Colors.red,
-                                ),
-                                PopupMenuButton<String>(
-                                  onSelected: (value) {
-                                    if (value == 'role') _changeRole(u);
-                                    if (value == 'toggle') _toggleActive(u);
-                                    if (value == 'reset') _forceReset(u);
-                                    if (value == 'unlock') _unlock(u);
-                                    if (value == 'assign') _assignBranch(u);
-                                  },
-                                  itemBuilder: (ctx) => [
-                                    const PopupMenuItem(
-                                      value: 'role',
-                                      child: Text('Cambiar rol'),
-                                    ),
-                                    PopupMenuItem(
-                                      value: 'toggle',
-                                      child: Text(u.active ? 'Desactivar' : 'Reactivar'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'reset',
-                                      child: Text('Forzar restablecimiento'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'unlock',
-                                      child: Text('Desbloquear'),
-                                    ),
-                                    const PopupMenuItem(
-                                      value: 'assign',
-                                      child: Text('Asignar sucursal'),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                ],
+              ),
+            )
+          : _users.isEmpty
+          ? const Center(child: Text('Sin usuarios.'))
+          : RefreshIndicator(
+              onRefresh: _load,
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                itemCount: _users.length,
+                itemBuilder: (ctx, i) {
+                  final u = _users[i];
+                  return _UserCard(
+                    user: u,
+                    actions: PopupMenuButton<String>(
+                      tooltip: 'Acciones de usuario',
+                      onSelected: (value) {
+                        if (value == 'role') _changeRole(u);
+                        if (value == 'toggle') _toggleActive(u);
+                        if (value == 'reset') _forceReset(u);
+                        if (value == 'unlock') _unlock(u);
+                        if (value == 'assign') _assignBranch(u);
+                      },
+                      itemBuilder: (ctx) => [
+                        const PopupMenuItem(
+                          value: 'role',
+                          child: Text('Cambiar rol'),
+                        ),
+                        PopupMenuItem(
+                          value: 'toggle',
+                          child: Text(u.active ? 'Desactivar' : 'Reactivar'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'reset',
+                          child: Text('Forzar restablecimiento'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'unlock',
+                          child: Text('Desbloquear'),
+                        ),
+                        const PopupMenuItem(
+                          value: 'assign',
+                          child: Text('Asignar sucursal'),
+                        ),
+                      ],
                     ),
+                  );
+                },
+              ),
+            ),
     );
   }
 }
+
+@Preview(name: 'Tarjeta de usuario', size: Size(320, 245))
+Widget userCardPreview() => Theme(
+  data: adminTheme(),
+  child: Material(
+    child: _UserCard(
+      user: ListedUser(
+        id: 'preview',
+        name: 'María Fernanda Rodríguez',
+        email: 'maria.fernanda.rodriguez@example.com',
+        role: 'Administrator',
+        active: true,
+        createdAtUtc: DateTime.utc(2025, 4, 21, 12),
+      ),
+      actions: const Icon(Icons.more_vert),
+    ),
+  ),
+);
+
+class _UserCard extends StatelessWidget {
+  const _UserCard({required this.user, required this.actions});
+
+  final ListedUser user;
+  final Widget actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final statusColor = user.active
+        ? adminOnSuccessContainer
+        : colors.onErrorContainer;
+    final role = switch (user.role) {
+      'Administrator' => 'Administrador',
+      'Standard' => 'Estándar',
+      '' => 'Sin rol',
+      final role => role,
+    };
+    final date = MaterialLocalizations.of(context)
+        .formatCompactDate(user.createdAtUtc.toLocal());
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [colors.surfaceContainerHigh, colors.primaryContainer],
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: colors.secondaryContainer,
+                    foregroundColor: colors.onSecondaryContainer,
+                    child: Icon(
+                      user.isAdministrator
+                          ? Icons.admin_panel_settings_outlined
+                          : Icons.person_outline_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      user.name.isEmpty ? 'Sin nombre' : user.name,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ),
+                  actions,
+                ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user.email.isEmpty ? 'Sin correo electrónico' : user.email,
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 4),
+                Text('Fecha de alta: $date', style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Chip(label: Text(role)),
+                    Chip(
+                      avatar: Icon(
+                        user.active
+                            ? Icons.check_circle_outline
+                            : Icons.block_rounded,
+                        color: statusColor,
+                      ),
+                      label: Text(user.active ? 'Activo' : 'Inactivo'),
+                      labelStyle: TextStyle(color: statusColor),
+                      backgroundColor: user.active
+                          ? adminSuccessContainer
+                          : colors.errorContainer,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class BranchOption {
   const BranchOption({required this.id, required this.name});
 
   factory BranchOption.fromJson(Map<String, dynamic> json) => BranchOption(
-        id: json['id'] as String,
-        name: json['name'] as String? ?? '',
-      );
+    id: json['id'] as String,
+    name: json['name'] as String? ?? '',
+  );
 
   final String id;
   final String name;
