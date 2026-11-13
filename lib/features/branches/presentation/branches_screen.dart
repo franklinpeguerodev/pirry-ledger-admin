@@ -54,22 +54,33 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nombre')),
-            TextField(controller: addrCtrl, decoration: const InputDecoration(labelText: 'Direccion')),
+            TextField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'Nombre'),
+            ),
+            TextField(
+              controller: addrCtrl,
+              decoration: const InputDecoration(labelText: 'Direccion'),
+            ),
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Crear')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Crear'),
+          ),
         ],
       ),
     );
     if (ok != true) return;
     try {
-      await ref.read(branchesRepositoryProvider).create(
-            name: nameCtrl.text.trim(),
-            address: addrCtrl.text.trim(),
-          );
+      await ref
+          .read(branchesRepositoryProvider)
+          .create(name: nameCtrl.text.trim(), address: addrCtrl.text.trim());
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -81,7 +92,9 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
 
   Future<void> _toggle(Branch b) async {
     try {
-      await ref.read(branchesRepositoryProvider).update(
+      await ref
+          .read(branchesRepositoryProvider)
+          .update(
             id: b.id,
             name: b.name,
             address: b.address,
@@ -100,38 +113,49 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Sucursales')),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add_business_rounded),
+        label: const Text('Nueva sucursal'),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('Reintentar')),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Reintentar'),
                   ),
-                )
-              : _branches.isEmpty
-                  ? const Center(child: Text('Sin sucursales.'))
-                  : ListView.builder(
-                      itemCount: _branches.length,
-                      itemBuilder: (ctx, i) {
-                        final b = _branches[i];
-                        return ListTile(
-                          title: Text(b.name),
-                          subtitle: Text(b.address),
-                          trailing: Icon(b.active ? Icons.check_circle : Icons.block,
-                              color: b.active ? Colors.green : Colors.red),
-                          onTap: () => _toggle(b),
-                        );
-                      },
-                    ),
+                ],
+              ),
+            )
+          : _branches.isEmpty
+          ? const Center(child: Text('Sin sucursales.'))
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+              separatorBuilder: (context, index) => const SizedBox(height: 8),
+              itemCount: _branches.length,
+              itemBuilder: (ctx, i) {
+                final b = _branches[i];
+                return ListTile(
+                  leading: const CircleAvatar(
+                    child: Icon(Icons.storefront_outlined),
+                  ),
+                  title: Text(b.name),
+                  subtitle: Text(b.address),
+                  trailing: Icon(
+                    b.active ? Icons.check_circle : Icons.block,
+                    color: b.active ? Colors.green : Colors.red,
+                  ),
+                  onTap: () => _toggle(b),
+                );
+              },
+            ),
     );
   }
 }

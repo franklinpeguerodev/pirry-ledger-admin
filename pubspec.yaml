@@ -31,11 +31,10 @@ dependencies:
   flutter:
     sdk: flutter
   pirry_ledger_core:
-    git:
-      url: https://github.com/franklinpeguerodev/pirry-ledger-core.git
-      ref: v1.0.1
+    path: ../pirry-ledger-core
   flutter_riverpod: ^2.6.1
   go_router: ^14.2.0
+  image_picker: ^1.2.4
 
 dev_dependencies:
   flutter_test:

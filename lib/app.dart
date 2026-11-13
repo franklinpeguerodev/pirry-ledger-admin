@@ -13,50 +13,80 @@ import 'package:pirry_ledger_admin/features/permissions/presentation/permissions
 import 'package:pirry_ledger_admin/features/auth/presentation/change_password_screen.dart';
 import 'package:pirry_ledger_admin/shared/widgets/blocked_screen.dart';
 
-final routerProvider = Provider<GoRouter>((ref) {
-  final auth = ref.watch(authControllerProvider);
+import 'shared/widgets/admin_home.dart';
+import 'shared/widgets/admin_shell.dart';
+import 'shared/widgets/admin_theme.dart';
 
-  return GoRouter(
+final routerProvider = Provider<GoRouter>((ref) {
+  final refresh = ValueNotifier<bool>(false);
+  ref.listen(authControllerProvider.select((auth) => auth.isAdmin), (
+    _,
+    isAdmin,
+  ) {
+    refresh.value = isAdmin;
+  });
+
+  final router = GoRouter(
     initialLocation: '/login',
+    refreshListenable: refresh,
     redirect: (context, state) {
-      final loggedIn = auth.isAuthenticated;
+      final loggedIn = ref.read(authControllerProvider).isAdmin;
       final loggingIn = state.matchedLocation == '/login';
       if (!loggedIn && !loggingIn) return '/login';
-      if (loggedIn && loggingIn) return '/users';
+      if (loggedIn && loggingIn) return '/home';
       return null;
     },
     routes: [
-      GoRoute(
-        path: '/login',
-        builder: (context, state) => const LoginScreen(),
-      ),
-      GoRoute(
-        path: '/users',
-        builder: (context, state) => const UsersScreen(),
-      ),
-      GoRoute(
-        path: '/products',
-        builder: (context, state) => const ProductsScreen(),
-      ),
-      GoRoute(
-        path: '/branches',
-        builder: (context, state) => const BranchesScreen(),
-      ),
-      GoRoute(
-        path: '/invoices',
-        builder: (context, state) => const InvoicesScreen(),
-      ),
-      GoRoute(
-        path: '/invoices/:id',
-        builder: (context, state) => InvoiceDetailScreen(id: state.pathParameters['id']!),
-      ),
-      GoRoute(
-        path: '/permissions',
-        builder: (context, state) => const PermissionsScreen(),
-      ),
-      GoRoute(
-        path: '/change-password',
-        builder: (context, state) => const ChangePasswordScreen(),
+      GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
+      ShellRoute(
+        builder: (context, state, child) =>
+            AdminShell(path: state.uri.path, child: child),
+        routes: [
+          GoRoute(
+            path: '/home',
+            pageBuilder: (context, state) =>
+                adminPage(state, const AdminHome()),
+          ),
+          GoRoute(
+            path: '/users',
+            pageBuilder: (context, state) =>
+                adminPage(state, const UsersScreen()),
+          ),
+          GoRoute(
+            path: '/products',
+            pageBuilder: (context, state) =>
+                adminPage(state, const ProductsScreen()),
+          ),
+          GoRoute(
+            path: '/branches',
+            pageBuilder: (context, state) =>
+                adminPage(state, const BranchesScreen()),
+          ),
+          GoRoute(
+            path: '/invoices',
+            pageBuilder: (context, state) =>
+                adminPage(state, const InvoicesScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => adminPage(
+                  state,
+                  InvoiceDetailScreen(id: state.pathParameters['id']!),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/permissions',
+            pageBuilder: (context, state) =>
+                adminPage(state, const PermissionsScreen()),
+          ),
+          GoRoute(
+            path: '/change-password',
+            pageBuilder: (context, state) =>
+                adminPage(state, const ChangePasswordScreen()),
+          ),
+        ],
       ),
       GoRoute(
         path: '/blocked',
@@ -64,6 +94,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
     ],
   );
+  ref.onDispose(() {
+    router.dispose();
+    refresh.dispose();
+  });
+  return router;
 });
 
 class PirryLedgerAdminApp extends ConsumerWidget {
@@ -74,10 +109,7 @@ class PirryLedgerAdminApp extends ConsumerWidget {
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
       title: 'Pirry Ledger Admin',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
+      theme: adminTheme(),
       routerConfig: router,
     );
   }

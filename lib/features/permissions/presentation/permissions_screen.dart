@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
@@ -83,8 +82,14 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
             decoration: const InputDecoration(labelText: 'Motivo'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Rechazar')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text),
+              child: const Text('Rechazar'),
+            ),
           ],
         );
       },
@@ -113,8 +118,14 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
             decoration: const InputDecoration(labelText: 'Permiso solicitado'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Crear')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, c.text),
+              child: const Text('Crear'),
+            ),
           ],
         );
       },
@@ -135,11 +146,14 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     if (items.isEmpty) {
       return const Center(child: Text('Sin solicitudes.'));
     }
-    return ListView.builder(
+    return ListView.separated(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      separatorBuilder: (context, index) => const SizedBox(height: 8),
       itemCount: items.length,
       itemBuilder: (ctx, i) {
         final r = items[i];
         return ListTile(
+          leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
           title: Text(r.requestedPermission),
           subtitle: Text('Estado: ${r.state}'),
           trailing: showActions && r.isPending
@@ -169,14 +183,9 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         title: const Text('Permisos'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.people),
-            tooltip: 'Usuarios',
-            onPressed: () => context.push('/users'),
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Cerrar sesion',
-            onPressed: () => ref.read(authControllerProvider.notifier).logout(),
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Resumen de ventas de ejemplo',
+            onPressed: _showSalesSummary,
           ),
         ],
         bottom: TabBar(
@@ -190,26 +199,63 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('Reintentar')),
-                    ],
+          ? Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(_error!),
+                  const SizedBox(height: 12),
+                  FilledButton(
+                    onPressed: _load,
+                    child: const Text('Reintentar'),
                   ),
-                )
-              : TabBarView(
-                  controller: _tabs,
-                  children: [
-                    _list(_pending, showActions: true),
-                    _list(_mine, showActions: false),
-                  ],
-                ),
-      floatingActionButton: FloatingActionButton(
+                ],
+              ),
+            )
+          : TabBarView(
+              controller: _tabs,
+              children: [
+                _list(_pending, showActions: true),
+                _list(_mine, showActions: false),
+              ],
+            ),
+      floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add_moderator_outlined),
+        label: const Text('Nueva solicitud'),
+      ),
+    );
+  }
+
+  Future<void> _showSalesSummary() async {
+    final summary = ref
+        .read(apiClientProvider)
+        .get('/api/permissions/sales-summary');
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resumen de ventas de ejemplo'),
+        content: FutureBuilder<dynamic>(
+          future: summary,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final data = snapshot.data as Map<String, dynamic>;
+            return Text(
+              '${data['branch']} · ${data['date']}\n'
+              'Facturas: ${data['totalInvoices']}\n'
+              'Total: ${data['totalAmount']}',
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
       ),
     );
   }
