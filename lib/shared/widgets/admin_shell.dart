@@ -1,0 +1,386 @@
+import 'dart:ui' show ImageFilter;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/widget_previews.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
+
+import 'admin_theme.dart';
+
+class AdminShell extends ConsumerWidget {
+  const AdminShell({required this.path, required this.child, super.key});
+
+  final String path;
+  final Widget child;
+
+  static const destinations = [
+    (
+      path: '/home',
+      label: 'Inicio',
+      icon: Icons.space_dashboard_outlined,
+      selected: Icons.space_dashboard_rounded,
+      detail: Icons.lunch_dining_rounded,
+    ),
+    (
+      path: '/users',
+      label: 'Usuarios',
+      icon: Icons.badge_outlined,
+      selected: Icons.badge_rounded,
+      detail: Icons.group_rounded,
+    ),
+    (
+      path: '/products',
+      label: 'Productos',
+      icon: Icons.lunch_dining_outlined,
+      selected: Icons.lunch_dining_rounded,
+      detail: Icons.restaurant_menu_rounded,
+    ),
+    (
+      path: '/branches',
+      label: 'Sucursales',
+      icon: Icons.store_mall_directory_outlined,
+      selected: Icons.store_mall_directory_rounded,
+      detail: Icons.place_rounded,
+    ),
+    (
+      path: '/invoices',
+      label: 'Facturas',
+      icon: Icons.description_outlined,
+      selected: Icons.description_rounded,
+      detail: Icons.payments_rounded,
+    ),
+    (
+      path: '/permissions',
+      label: 'Permisos',
+      icon: Icons.lock_outline_rounded,
+      selected: Icons.lock_rounded,
+      detail: Icons.key_rounded,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final wide = MediaQuery.sizeOf(context).width >= 840;
+    final selected = destinations.indexWhere(
+      (item) => path == item.path || path.startsWith('${item.path}/'),
+    );
+    final mobileDestinations = destinations
+        .where((item) => item.path != '/branches')
+        .toList();
+    final mobileIndex = mobileDestinations.indexWhere(
+      (item) => path == item.path || path.startsWith('${item.path}/'),
+    );
+    final activeMobileIndex = mobileIndex < 0 ? 0 : mobileIndex;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    void navigate(int index) => context.go(destinations[index].path);
+
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: false,
+        elevation: 1,
+        scrolledUnderElevation: 1,
+        shadowColor: Theme.of(context).colorScheme.shadow
+            .withValues(alpha: .14),
+        surfaceTintColor: Colors.transparent,
+        backgroundColor: Colors.white,
+        foregroundColor: pirryBlack,
+        title: const PirryBrand(inAppBar: true),
+        actions: [
+          IconButton(
+            tooltip: 'Mi cuenta',
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () async {
+              final action = await showDialog<_AccountAction>(
+                context: context,
+                barrierColor: Theme.of(context).colorScheme.scrim
+                    .withValues(alpha: .30),
+                builder: (context) => Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: BackdropFilter(
+                          filter: ImageFilter.blur(sigmaX: 0.8, sigmaY: 0.8),
+                          child: const SizedBox.expand(),
+                        ),
+                      ),
+                    ),
+                    const _AccountDialog(),
+                  ],
+                ),
+              );
+              if (!context.mounted) return;
+              switch (action) {
+                case _AccountAction.password:
+                  context.push('/change-password');
+                case _AccountAction.logout:
+                  ref.read(authControllerProvider.notifier).logout();
+                case null:
+                  break;
+              }
+            },
+          ),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: Row(
+        children: [
+          if (wide) ...[
+            NavigationRail(
+              extended: true,
+              selectedIndex: selected < 0 ? null : selected,
+              onDestinationSelected: navigate,
+              destinations: [
+                for (final item in destinations)
+                  NavigationRailDestination(
+                    icon: AdminMenuIcon(icon: item.icon, detail: item.detail),
+                    selectedIcon: AdminMenuIcon(
+                      icon: item.selected,
+                      detail: item.detail,
+                      selected: true,
+                    ),
+                    label: Text(item.label),
+                  ),
+              ],
+            ),
+            const VerticalDivider(width: 1),
+          ],
+          Expanded(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: child,
+              ),
+            ),
+          ),
+        ],
+      ),
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              backgroundColor: Colors.white,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: pirryYellow,
+              labelTextStyle: const WidgetStatePropertyAll(
+                TextStyle(color: pirryBlack),
+              ),
+              selectedIndex: activeMobileIndex,
+              onDestinationSelected: (index) =>
+                  context.go(mobileDestinations[index].path),
+              animationDuration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 280),
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              destinations: [
+                for (final item in mobileDestinations)
+                  NavigationDestination(
+                    icon: AdminMenuIcon(
+                      icon: item.icon,
+                      detail: item.detail,
+                      foregroundColor: pirryBlack,
+                    ),
+                    selectedIcon: AdminMenuIcon(
+                      icon: item.selected,
+                      detail: item.detail,
+                      selected: true,
+                      foregroundColor: pirryBlack,
+                    ),
+                    label: item.label,
+                  ),
+              ],
+            ),
+    );
+  }
+}
+
+enum _AccountAction { password, logout }
+
+class _AccountDialog extends ConsumerWidget {
+  const _AccountDialog();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(authControllerProvider);
+    final colors = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: colors.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 12,
+      shadowColor: colors.shadow.withValues(alpha: .30),
+      title: const Text('Mi cuenta'),
+      scrollable: true,
+      content: _ProfileDetails(profile: profile),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, _AccountAction.password),
+          child: const Text('Cambiar contraseña'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _AccountAction.logout),
+          child: const Text('Cerrar sesión'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cerrar'),
+        ),
+      ],
+    );
+  }
+}
+
+@Preview(name: 'Datos de perfil', size: Size(320, 320))
+Widget profileDetailsPreview() => Theme(
+  data: adminTheme(),
+  child: const Material(
+    child: Padding(
+      padding: EdgeInsets.all(16),
+      child: _ProfileDetails(
+        profile: AuthState(
+          name: 'María Rodríguez',
+          email: 'maria.rodriguez@example.com',
+          role: 'Administrator',
+        ),
+      ),
+    ),
+  ),
+);
+
+class _ProfileDetails extends StatelessWidget {
+  const _ProfileDetails({required this.profile});
+
+  final AuthState profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final role = switch (profile.role) {
+      'Administrator' => 'Administrador',
+      'Standard' => 'Estándar',
+      final role => role,
+    };
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (label, value) in [
+          ('Nombre', profile.name),
+          ('Correo electrónico', profile.email),
+          ('Rol', role),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: theme.colorScheme.outlineVariant),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(label, style: theme.textTheme.titleSmall),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      value == null || value.trim().isEmpty
+                          ? 'Sin información'
+                          : value,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+CustomTransitionPage<void> adminPage(GoRouterState state, Widget child) {
+  return CustomTransitionPage<void>(
+    key: state.pageKey,
+    child: child,
+    transitionDuration: const Duration(milliseconds: 230),
+    reverseTransitionDuration: const Duration(milliseconds: 170),
+    transitionsBuilder: (context, animation, secondaryAnimation, child) {
+      if (MediaQuery.disableAnimationsOf(context)) return child;
+      final curve = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+      return FadeTransition(
+        opacity: curve,
+        child: SlideTransition(
+          position: curve.drive(
+            Tween(begin: const Offset(0, .025), end: Offset.zero),
+          ),
+          child: child,
+        ),
+      );
+    },
+  );
+}
+
+/// El símbolo principal identifica la sección y el detalle refuerza su función.
+class AdminMenuIcon extends StatelessWidget {
+  const AdminMenuIcon({
+    required this.icon,
+    required this.detail,
+    this.selected = false,
+    this.foregroundColor,
+    super.key,
+  });
+
+  final IconData icon;
+  final IconData detail;
+  final bool selected;
+  final Color? foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return SizedBox(
+      width: 30,
+      height: 26,
+      child: Stack(
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(selected),
+              tween: Tween(begin: selected ? .78 : 1, end: 1),
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 430),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: Icon(icon, size: 24, color: foregroundColor),
+            ),
+          ),
+          Positioned(
+            right: 0,
+            bottom: 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: selected ? pirryRed : pirryYellow,
+                border: Border.all(
+                  color: selected ? pirryYellow : colors.surface,
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Icon(
+                  detail,
+                  size: 9,
+                  color: selected ? Colors.white : pirryBlack,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
