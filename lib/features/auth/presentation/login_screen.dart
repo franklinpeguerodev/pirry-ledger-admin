@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
+import 'account_access_dialog.dart';
+
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -15,6 +17,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscure = true;
+
+  Future<void> _openAccountAction(AccountAction action) async {
+    final completed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AccountAccessDialog(
+        action: action,
+        email: _emailController.text.trim(),
+      ),
+    );
+    if (!mounted || completed != true) return;
+    final message = switch (action) {
+      AccountAction.resendActivation =>
+        'Si la cuenta puede activarse, recibirás un enlace por correo.',
+      AccountAction.recover =>
+        'Si la cuenta admite recuperación, recibirás instrucciones por correo.',
+      AccountAction.reset =>
+        'Contraseña actualizada. Ya puedes iniciar sesión.',
+    };
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   void dispose() {
@@ -43,9 +66,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       await controller.logout();
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Acceso solo para administradores.'),
-        ),
+        const SnackBar(content: Text('Acceso solo para administradores.')),
       );
     }
   }
@@ -106,6 +127,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : const Text('Iniciar sesion'),
                     ),
                   ),
+                  for (final action in AccountAction.values)
+                    TextButton(
+                      onPressed: auth.isLoading
+                          ? null
+                          : () => _openAccountAction(action),
+                      child: Text(action.label),
+                    ),
                 ],
               ),
             ),
