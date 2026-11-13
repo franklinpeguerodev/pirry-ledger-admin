@@ -10,6 +10,8 @@ import 'package:pirry_ledger_admin/features/products/data/product_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 
+import 'product_categories_screen.dart';
+
 /// El limite del backend para una foto (5 MiB).
 const int maxImageBytes = 5 * 1024 * 1024;
 
@@ -25,11 +27,35 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   bool _loading = true;
   final _updatingAvailability = <String>{};
   String? _error;
+  List<ProductCategory> _categories = const [];
+  String _categoryFilter = '';
+
+  Future<void> _loadCategories() async {
+    try {
+      final categories = await ref
+          .read(productsRepositoryProvider)
+          .listCategories();
+      if (mounted) setState(() => _categories = categories);
+    } catch (_) {
+      // Keep the last catalog available for filtering.
+    }
+  }
+
+  Future<void> _manageCategories() async {
+    final repository = ref.read(productsRepositoryProvider);
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ProductCategoriesScreen(repository: repository),
+      ),
+    );
+    if (mounted) await _loadCategories();
+  }
 
   @override
   void initState() {
     super.initState();
     _load();
+    _loadCategories();
     _syncImages();
   }
 
@@ -62,7 +88,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e is ApiException ? e.message : 'No se pudo cargar.';
+        _error = switch (e) {
+          ApiException(:final statusCode) when statusCode != null =>
+            'No se pudieron cargar los productos. ${e.message} (HTTP $statusCode)',
+          ApiException(:final message) => message,
+          _ => 'No se pudo leer el catálogo de productos.',
+        };
         _loading = false;
       });
     }
@@ -73,133 +104,315 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     var name = existing?.name ?? '';
     var description = existing?.description ?? '';
     var price = existing?.price ?? 0.0;
+    final repository = ref.read(productsRepositoryProvider);
+    Future<List<ProductCategory>>? categories;
+    var subcategoryId = existing?.subcategoryId;
+    String? selectedCategoryId;
+    var classificationChanged = false;
+    var saving = false;
+    String? saveError;
     final colors = Theme.of(context).colorScheme;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: colors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 12,
-        shadowColor: colors.shadow.withValues(alpha: .30),
-        scrollable: true,
-        title: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: [colors.surfaceContainerHigh, colors.primaryContainer],
-            ),
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                const CircleAvatar(
-                  backgroundColor: pirryYellow,
-                  foregroundColor: pirryBlack,
-                  child: Icon(Icons.restaurant_menu_rounded),
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => PopScope(
+          canPop: !saving,
+          child: AlertDialog(
+            backgroundColor: colors.surface,
+            surfaceTintColor: Colors.transparent,
+            elevation: 12,
+            shadowColor: colors.shadow.withValues(alpha: .30),
+            scrollable: true,
+            title: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    colors.surfaceContainerHigh,
+                    colors.primaryContainer,
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    existing == null ? 'Nuevo producto' : 'Editar producto',
-                  ),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    const CircleAvatar(
+                      backgroundColor: pirryYellow,
+                      foregroundColor: pirryBlack,
+                      child: Icon(Icons.restaurant_menu_rounded),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        existing == null ? 'Nuevo producto' : 'Editar producto',
+                      ),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
+            content: SizedBox(
+              width: 400,
+              child: Form(
+                key: form,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      initialValue: name,
+                      decoration: const InputDecoration(labelText: 'Nombre'),
+                      textInputAction: TextInputAction.next,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Escribe el nombre del producto.'
+                          : null,
+                      onSaved: (value) => name = value!.trim(),
+                    ),
+                    const SizedBox(height: 14),
+                    FutureBuilder<List<ProductCategory>>(
+                      future: categories ??= repository.listCategories(),
+                      builder: (context, snapshot) {
+                        if (snapshot.connectionState != ConnectionState.done) {
+                          return const Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Cargando categorías…'),
+                              LinearProgressIndicator(),
+                            ],
+                          );
+                        }
+                        if (snapshot.hasError) {
+                          return Column(
+                            children: [
+                              const Text(
+                                'No se pudieron cargar las categorías.',
+                              ),
+                              TextButton(
+                                onPressed: saving
+                                    ? null
+                                    : () => setDialogState(
+                                        () => categories = repository
+                                            .listCategories(),
+                                      ),
+                                child: const Text('Reintentar'),
+                              ),
+                            ],
+                          );
+                        }
+                        final items = snapshot.requireData;
+                        if (items.isEmpty) {
+                          return const InputDecorator(
+                            decoration: InputDecoration(labelText: 'Categoría'),
+                            child: Text(
+                              'Sin categoría · No hay categorías registradas',
+                            ),
+                          );
+                        }
+                        ProductCategory? category;
+                        for (final item in items) {
+                          if (classificationChanged
+                              ? item.id == selectedCategoryId
+                              : item.subcategories.any(
+                                  (sub) => sub.id == subcategoryId,
+                                )) {
+                            category = item;
+                            break;
+                          }
+                        }
+                        final subcategories =
+                            category?.subcategories ??
+                            const <ProductSubcategory>[];
+                        return Column(
+                          children: [
+                            InputDecorator(
+                              decoration: const InputDecoration(
+                                labelText: 'Categoría',
+                              ),
+                              child: DropdownButtonHideUnderline(
+                                child: DropdownButton<String>(
+                                  isExpanded: true,
+                                  value: category?.id ?? '',
+                                  items: [
+                                    const DropdownMenuItem(
+                                      value: '',
+                                      child: Text('Sin categoría'),
+                                    ),
+                                    for (final item in items)
+                                      DropdownMenuItem(
+                                        value: item.id,
+                                        child: Text(item.name),
+                                      ),
+                                  ],
+                                  onChanged: saving
+                                      ? null
+                                      : (value) => setDialogState(() {
+                                          classificationChanged = true;
+                                          selectedCategoryId = value;
+                                          subcategoryId = null;
+                                        }),
+                                ),
+                              ),
+                            ),
+                            if (category != null) ...[
+                              const SizedBox(height: 14),
+                              InputDecorator(
+                                decoration: const InputDecoration(
+                                  labelText: 'Subcategoría',
+                                ),
+                                child: DropdownButtonHideUnderline(
+                                  child: DropdownButton<String>(
+                                    isExpanded: true,
+                                    value:
+                                        subcategories.any(
+                                          (item) => item.id == subcategoryId,
+                                        )
+                                        ? subcategoryId
+                                        : '',
+                                    items: [
+                                      DropdownMenuItem(
+                                        value: '',
+                                        child: Text(
+                                          subcategories.isEmpty
+                                              ? 'No hay subcategorías'
+                                              : 'Sin subcategoría',
+                                        ),
+                                      ),
+                                      for (final item in subcategories)
+                                        DropdownMenuItem(
+                                          value: item.id,
+                                          child: Text(item.name),
+                                        ),
+                                    ],
+                                    onChanged: saving || subcategories.isEmpty
+                                        ? null
+                                        : (value) => setDialogState(() {
+                                            classificationChanged = true;
+                                            selectedCategoryId = category!.id;
+                                            subcategoryId = value == ''
+                                                ? null
+                                                : value;
+                                          }),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: saving
+                            ? null
+                            : () async {
+                                await _manageCategories();
+                                if (!ctx.mounted) return;
+                                setDialogState(
+                                  () =>
+                                      categories = repository.listCategories(),
+                                );
+                              },
+                        icon: const Icon(Icons.category_outlined),
+                        label: const Text('Gestionar categorías'),
+                      ),
+                    ),
+                    TextFormField(
+                      initialValue: description,
+                      decoration: const InputDecoration(
+                        labelText: 'Descripción',
+                      ),
+                      minLines: 2,
+                      maxLines: 4,
+                      validator: (value) => (value ?? '').trim().isEmpty
+                          ? 'Escribe la descripción del producto.'
+                          : null,
+                      onSaved: (value) => description = (value ?? '').trim(),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      initialValue: existing?.price.toStringAsFixed(2),
+                      decoration: const InputDecoration(
+                        labelText: 'Precio',
+                        prefixText: 'RD\$ ',
+                      ),
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      validator: (value) {
+                        final amount = double.tryParse(
+                          (value ?? '').trim().replaceAll(',', '.'),
+                        );
+                        return amount == null || !amount.isFinite || amount <= 0
+                            ? 'Escribe un precio mayor que cero.'
+                            : null;
+                      },
+                      onSaved: (value) => price = double.parse(
+                        value!.trim().replaceAll(',', '.'),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (saveError != null)
+                      Text(saveError!, style: TextStyle(color: colors.error)),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: saving ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton.icon(
+                onPressed: saving
+                    ? null
+                    : () async {
+                        if (!form.currentState!.validate()) return;
+                        form.currentState!.save();
+                        setDialogState(() {
+                          saving = true;
+                          saveError = null;
+                        });
+                        try {
+                          if (existing == null) {
+                            await repository.create(
+                              name: name,
+                              description: description,
+                              price: price,
+                              subcategoryId: subcategoryId,
+                            );
+                          } else {
+                            await repository.update(
+                              id: existing.id,
+                              name: name,
+                              description: description,
+                              price: price,
+                              subcategoryId: subcategoryId,
+                            );
+                          }
+                          if (ctx.mounted) Navigator.pop(ctx, true);
+                        } catch (error) {
+                          if (!ctx.mounted) return;
+                          setDialogState(() {
+                            saving = false;
+                            saveError = error is ApiException
+                                ? error.message
+                                : 'No se pudo guardar el producto.';
+                          });
+                        }
+                      },
+                icon: const Icon(Icons.save_outlined),
+                label: Text(saving ? 'Guardando…' : 'Guardar'),
+              ),
+            ],
           ),
         ),
-        content: SizedBox(
-          width: 400,
-          child: Form(
-            key: form,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  initialValue: name,
-                  decoration: const InputDecoration(labelText: 'Nombre'),
-                  textInputAction: TextInputAction.next,
-                  validator: (value) => (value ?? '').trim().isEmpty
-                      ? 'Escribe el nombre del producto.'
-                      : null,
-                  onSaved: (value) => name = value!.trim(),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  initialValue: description,
-                  decoration: const InputDecoration(
-                    labelText: 'Descripción (opcional)',
-                  ),
-                  minLines: 2,
-                  maxLines: 4,
-                  onSaved: (value) => description = (value ?? '').trim(),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  initialValue: existing?.price.toStringAsFixed(2),
-                  decoration: const InputDecoration(
-                    labelText: 'Precio',
-                    prefixText: 'RD\$ ',
-                  ),
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  validator: (value) {
-                    final amount = double.tryParse(
-                      (value ?? '').trim().replaceAll(',', '.'),
-                    );
-                    return amount == null || !amount.isFinite || amount <= 0
-                        ? 'Escribe un precio mayor que cero.'
-                        : null;
-                  },
-                  onSaved: (value) =>
-                      price = double.parse(value!.trim().replaceAll(',', '.')),
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton.icon(
-            onPressed: () {
-              if (!form.currentState!.validate()) return;
-              form.currentState!.save();
-              Navigator.pop(ctx, true);
-            },
-            icon: const Icon(Icons.save_outlined),
-            label: const Text('Guardar'),
-          ),
-        ],
       ),
     );
-    if (ok != true || !mounted) return;
-    try {
-      if (existing == null) {
-        await ref
-            .read(productsRepositoryProvider)
-            .create(name: name, description: description, price: price);
-      } else {
-        await ref
-            .read(productsRepositoryProvider)
-            .update(
-              id: existing.id,
-              name: name,
-              description: description,
-              price: price,
-            );
-      }
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
-      );
-    }
+    if (ok == true && mounted) await _load();
   }
 
   Future<void> _toggle(Product product) async {
@@ -317,16 +530,42 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     final query = _search.trim().toLowerCase();
+    final matchingSubcategories = {
+      for (final category in _categories)
+        if (category.id == _categoryFilter)
+          for (final subcategory in category.subcategories) subcategory.id,
+    };
     final products = _products
         .where(
           (product) =>
-              product.name.toLowerCase().contains(query) ||
-              (product.description ?? '').toLowerCase().contains(query),
+              (product.name.toLowerCase().contains(query) ||
+                  (product.description ?? '').toLowerCase().contains(query)) &&
+              switch (_categoryFilter) {
+                '' => true,
+                'unclassified' => product.subcategoryId == null,
+                _ => matchingSubcategories.contains(product.subcategoryId),
+              },
         )
         .toList();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Productos')),
+      appBar: AppBar(
+        title: const Text('Productos'),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.tonalIcon(
+              onPressed: _manageCategories,
+              style: FilledButton.styleFrom(
+                backgroundColor: pirryYellow,
+                foregroundColor: pirryBlack,
+              ),
+              icon: const Icon(Icons.account_tree_outlined, size: 18),
+              label: const Text('Categorías'),
+            ),
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _createOrEdit(),
         icon: const Icon(Icons.add_circle_outline_rounded),
@@ -353,12 +592,45 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
                   sliver: SliverToBoxAdapter(
-                    child: TextField(
-                      onChanged: (value) => setState(() => _search = value),
-                      decoration: const InputDecoration(
-                        labelText: 'Buscar producto',
-                        prefixIcon: Icon(Icons.search),
-                      ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            onChanged: (value) =>
+                                setState(() => _search = value),
+                            decoration: const InputDecoration(
+                              labelText: 'Buscar producto',
+                              prefixIcon: Icon(Icons.search),
+                            ),
+                          ),
+                        ),
+                        PopupMenuButton<String>(
+                          tooltip: 'Filtrar por categoría',
+                          initialValue: _categoryFilter,
+                          icon: Icon(
+                            _categoryFilter.isEmpty
+                                ? Icons.filter_list
+                                : Icons.filter_list_alt,
+                          ),
+                          onSelected: (value) =>
+                              setState(() => _categoryFilter = value),
+                          itemBuilder: (_) => [
+                            const PopupMenuItem(
+                              value: '',
+                              child: Text('Todas las categorías'),
+                            ),
+                            const PopupMenuItem(
+                              value: 'unclassified',
+                              child: Text('Sin categoría'),
+                            ),
+                            for (final category in _categories)
+                              PopupMenuItem(
+                                value: category.id,
+                                child: Text(category.name),
+                              ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -453,6 +725,8 @@ class _ProductCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(product.name, style: theme.textTheme.titleMedium),
+                      if (product.subcategoryId == null)
+                        Text('Sin categoría', style: theme.textTheme.bodySmall),
                       if (description.isNotEmpty)
                         Text(description, style: theme.textTheme.bodyMedium),
                       const SizedBox(height: 4),
