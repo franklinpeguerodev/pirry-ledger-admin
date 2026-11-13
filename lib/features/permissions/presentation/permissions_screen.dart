@@ -169,6 +169,11 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         title: const Text('Permisos'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.bar_chart),
+            tooltip: 'Resumen de ventas de ejemplo',
+            onPressed: _showSalesSummary,
+          ),
+          IconButton(
             icon: const Icon(Icons.people),
             tooltip: 'Usuarios',
             onPressed: () => context.push('/users'),
@@ -210,6 +215,37 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
       floatingActionButton: FloatingActionButton(
         onPressed: _create,
         child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Future<void> _showSalesSummary() async {
+    final summary = ref.read(apiClientProvider).get('/api/permissions/sales-summary');
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Resumen de ventas de ejemplo'),
+        content: FutureBuilder<dynamic>(
+          future: summary,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator();
+            }
+            if (snapshot.hasError) return Text(snapshot.error.toString());
+            final data = snapshot.data as Map<String, dynamic>;
+            return Text(
+              '${data['branch']} · ${data['date']}\n'
+              'Facturas: ${data['totalInvoices']}\n'
+              'Total: ${data['totalAmount']}',
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cerrar'),
+          ),
+        ],
       ),
     );
   }
