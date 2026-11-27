@@ -20,7 +20,10 @@ import 'shared/widgets/admin_shell.dart';
 import 'shared/widgets/admin_theme.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final refresh = ValueNotifier<bool>(false);
+  // La sesión puede estar restaurada antes de crear el router.
+  final refresh = ValueNotifier<bool>(
+    ref.read(authControllerProvider).isAdmin,
+  );
   ref.listen(authControllerProvider.select((auth) => auth.isAdmin), (
     _,
     isAdmin,
