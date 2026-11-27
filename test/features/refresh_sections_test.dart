@@ -1,0 +1,115 @@
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pirry_ledger_core/core/http/api_client.dart';
+import 'package:pirry_ledger_core/core/http/api_exception.dart';
+import 'package:pirry_ledger_core/core/storage/secure_token_storage.dart';
+import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
+import 'package:pirry_ledger_core/features/media/media_providers.dart';
+import 'package:pirry_ledger_core/features/media/product_image_cache.dart';
+import 'package:pirry_ledger_admin/features/branches/presentation/branches_screen.dart';
+import 'package:pirry_ledger_admin/features/products/presentation/products_screen.dart';
+import 'package:pirry_ledger_admin/features/users/presentation/users_screen.dart';
+
+
+
+class AlmacenSimulado extends Fake implements SecureTokenStorage {}
+
+class FotosSimuladas extends Fake implements ProductImageCache {
+  @override
+  Future<void> sync({bool forceFull = false}) async {}
+}
+
+class SesionSimulada extends AuthController {
+  SesionSimulada(Ref ref) : super(AlmacenSimulado(), ref) {
+    state = const AuthState(role: 'Administrator', email: 'admin@example.com');
+  }
+}
+
+class ClienteSimulado extends Fake implements ApiClient {
+  final requests = <Uri>[];
+  final failures = <String>{};
+  int count(String path) => requests.where((uri) => uri.path == path).length;
+  @override
+  Future<dynamic> get(String path) async {
+    final uri = Uri.parse(path);
+    requests.add(uri);
+    if (failures.contains(uri.path)) {
+      throw ApiException('No se pudo actualizar.');
+    }
+    if (uri.path == '/api/admin/branches') {
+      return [
+        {
+          'id': 'sucursal',
+          'name': 'Centro',
+          'address': '',
+          'isAll': false,
+          'active': true,
+        },
+      ];
+    }
+    if (uri.path == '/api/notifications/email-preference') {
+      return {'emailEnabled': true};
+    }
+    if (uri.path == '/api/notifications/email-queue') {
+      return {'items': [], 'total': 0};
+    }
+    return [];
+  }
+
+  @override
+  Future<dynamic> post(String path, {Map<String, dynamic>? body}) async => {
+    'fullSync': true,
+    'revision': 0,
+    'upserts': [],
+    'removed': [],
+  };
+}
+
+Widget app(ClienteSimulado client, Widget child) => ProviderScope(
+  overrides: [
+    apiClientProvider.overrideWithValue(client),
+    authControllerProvider.overrideWith((ref) => SesionSimulada(ref)),
+    productImageCacheProvider.overrideWithValue(FotosSimuladas()),
+  ],
+  child: MaterialApp(home: Scaffold(body: child)),
+);
+
+Future<void> pull(WidgetTester tester) async {
+  await tester.drag(find.byType(Scrollable).first, const Offset(0, 450));
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  for (final (label, screen, path) in <(String, Widget, String)>[
+    ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
+    ('Usuarios', const UsersScreen(), '/api/admin/users'),
+    ('Productos', const ProductsScreen(), '/api/billing/products'),
+  ]) {
+    testWidgets('$label vuelve a consultar al deslizar hacia abajo', (
+      tester,
+    ) async {
+      final client = ClienteSimulado();
+      await tester.pumpWidget(app(client, screen));
+      await tester.pumpAndSettle();
+      expect(client.count(path), 1);
+      await pull(tester);
+      expect(client.count(path), 2);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('El gesto permite recuperar un listado que falló al cargar', (
+    tester,
+  ) async {
+    final client = ClienteSimulado()..failures.add('/api/admin/users');
+    await tester.pumpWidget(app(client, const UsersScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo actualizar.'), findsOneWidget);
+    client.failures.clear();
+    await pull(tester);
+    expect(client.count('/api/admin/users'), 2);
+    expect(find.text('Sin usuarios.'), findsOneWidget);
+  });
+}

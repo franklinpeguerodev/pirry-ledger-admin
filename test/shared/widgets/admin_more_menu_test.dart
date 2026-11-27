@@ -1,0 +1,188 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pirry_ledger_admin/features/notifications/notification_providers.dart';
+import 'package:pirry_ledger_admin/shared/widgets/admin_shell.dart';
+import 'package:pirry_ledger_admin/shared/widgets/admin_more_menu.dart';
+import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
+
+GoRouter router({String initial = '/home'}) => GoRouter(
+  initialLocation: initial,
+  routes: [
+    ShellRoute(
+      builder: (context, state, child) =>
+          AdminShell(path: state.uri.path, child: child),
+      routes: [
+        for (final item in AdminShell.destinations)
+          GoRoute(
+            path: item.path,
+            builder: (_, state) => Text('Contenido de ${item.label}'),
+          ),
+      ],
+    ),
+  ],
+);
+
+Widget app(GoRouter router) => ProviderScope(
+  overrides: [notificationInboxProvider.overrideWith((ref) async => [])],
+  child: MaterialApp.router(theme: adminTheme(), routerConfig: router),
+);
+
+void phone(WidgetTester tester) {
+  tester.view.physicalSize = const Size(390, 844);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+}
+
+Future<void> openMenu(WidgetTester tester) async {
+  await tester.tap(find.byType(NavigationDestination).last);
+  await tester.pumpAndSettle();
+}
+
+Future<void> selectOption(WidgetTester tester, String path) async {
+  await openMenu(tester);
+  final option = find.byKey(ValueKey('more-option-$path'));
+  await tester.ensureVisible(option);
+  await tester.tap(option);
+  await tester.pumpAndSettle();
+}
+
+List<AdminMoreMenuItem> menuItems() => [
+  for (final item in AdminShell.destinations.where(
+    (item) => !['/home', '/invoices', '/debts', '/reports'].contains(item.path),
+  ))
+    AdminMoreMenuItem(
+      path: item.path,
+      title: item.label,
+      icon: item.selected,
+      detailIcon: item.detail,
+    ),
+];
+
+void main() {
+  for (final item in menuItems()) {
+    testWidgets('Desde ${item.title} la flecha y Atrás regresan al inicio', (
+      tester,
+    ) async {
+      phone(tester);
+      final navigation = router();
+      addTearDown(navigation.dispose);
+      await tester.pumpWidget(app(navigation));
+      await tester.pumpAndSettle();
+      await selectOption(tester, item.path);
+      expect(find.text('Contenido de ${item.title}'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('backToMainMenu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Contenido de Inicio'), findsOneWidget);
+      await selectOption(tester, item.path);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Contenido de Inicio'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets(
+    'El menú agrupa las secciones y conserva la pantalla al cerrarlo',
+    (tester) async {
+      phone(tester);
+      final navigation = router(initial: '/users');
+      addTearDown(navigation.dispose);
+      await tester.pumpWidget(app(navigation));
+      await tester.pumpAndSettle();
+      await openMenu(tester);
+      expect(find.text('Tu negocio'), findsOneWidget);
+      expect(find.text('Equipo y acceso'), findsOneWidget);
+      expect(find.text('Categorías, fotos y precios'), findsOneWidget);
+      expect(find.text('Estás aquí'), findsOneWidget);
+      await tester.tap(find.byTooltip('Cerrar menú'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminMoreMenu), findsNothing);
+      expect(find.text('Contenido de Usuarios'), findsOneWidget);
+      await openMenu(tester);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(AdminMoreMenu), findsNothing);
+      expect(find.text('Contenido de Usuarios'), findsOneWidget);
+      await openMenu(tester);
+      await tester.tap(find.text('Volver al inicio'));
+      await tester.pumpAndSettle();
+      expect(find.text('Contenido de Inicio'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Volver conserva la operación anterior cuando existe historial', (
+    tester,
+  ) async {
+    phone(tester);
+    final navigation = router(initial: '/products');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+    final pending = navigation.push<void>('/permissions');
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('backToMainMenu')));
+    await tester.pumpAndSettle();
+    await pending;
+    expect(find.text('Contenido de Productos'), findsOneWidget);
+    final second = navigation.push<void>('/permissions');
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await second;
+    expect(find.text('Contenido de Productos'), findsOneWidget);
+  });
+
+  for (final size in [
+    const Size(320, 640),
+    const Size(800, 1280),
+    const Size(1280, 800),
+  ]) {
+    testWidgets('El menú permite seleccionar con texto grande en $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      String? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: adminTheme(),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: const TextScaler.linear(1.5),
+              disableAnimations: true,
+            ),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => FilledButton(
+                onPressed: () async {
+                  selected = await showAdminMoreMenu(
+                    context,
+                    items: menuItems(),
+                    currentPath: '/products',
+                  );
+                },
+                child: const Text('Abrir menú'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir menú'));
+      await tester.pumpAndSettle();
+      final option = find.byKey(const ValueKey('more-option-/permissions'));
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      expect(selected, '/permissions');
+      expect(find.byType(AdminMoreMenu), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+}
