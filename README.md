@@ -104,3 +104,35 @@ sistema.
 Solo usuarios con rol `Administrator` pueden usar la app. Un usuario `Standard`
 es bloqueado tras el login. La autorizacion se verifica tambien en el servidor
 para cada operacion.
+
+## Notificaciones
+
+La campana del panel abre un modal centrado y compacto con la bandeja personal
+y las pestañas Correo y Envíos, e indica cuántos avisos siguen
+sin leer. Al abrirla y volver al panel se actualiza el contador. La bandeja
+permite actualizar, filtrar pendientes y marcar uno o todos como leídos.
+Consultar o expandir un aviso conserva su estado de lectura.
+
+La pestaña Correo consulta y guarda la preferencia personal mediante el
+backend. El interruptor espera confirmación del servidor antes de mostrar
+el valor guardado y conserva el anterior ante un rechazo.
+
+La pestaña Envíos consulta la cola administrativa por estado, fecha de creación
+y páginas de 25, 50 o 100 registros. Incluye Pendiente, En proceso, Enviado,
+Cancelado, Fallido y Resultado incierto, además de intentos, fechas y último
+error controlado. Las fechas elegidas corresponden a días dominicanos
+completos y se envían en UTC.
+
+| Operación | Endpoint |
+|---|---|
+| Bandeja personal | GET /api/notifications |
+| Marcar un aviso | POST /api/notifications/{id}/read |
+| Marcar todos | POST /api/notifications/read-all |
+| Consultar preferencia | GET /api/notifications/email-preference |
+| Guardar preferencia | PUT /api/notifications/email-preference |
+| Consultar envíos | GET /api/notifications/email-queue |
+
+Para comprobarlo, abrir la campana, expandir un aviso pendiente, marcarlo y
+verificar el contador al volver al panel. Revisar los filtros y páginas en
+Envíos y el comportamiento del interruptor ante errores. La suite automatizada
+verifica contratos, estados rechazados y conservación de datos.
