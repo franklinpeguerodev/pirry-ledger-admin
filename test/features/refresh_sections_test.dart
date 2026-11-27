@@ -9,6 +9,7 @@ import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dar
 import 'package:pirry_ledger_core/features/media/media_providers.dart';
 import 'package:pirry_ledger_core/features/media/product_image_cache.dart';
 import 'package:pirry_ledger_admin/features/branches/presentation/branches_screen.dart';
+import 'package:pirry_ledger_admin/features/products/presentation/products_screen.dart';
 import 'package:pirry_ledger_admin/features/users/presentation/users_screen.dart';
 
 
@@ -84,6 +85,7 @@ void main() {
   for (final (label, screen, path) in <(String, Widget, String)>[
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
     ('Usuarios', const UsersScreen(), '/api/admin/users'),
+    ('Productos', const ProductsScreen(), '/api/billing/products'),
   ]) {
     testWidgets('$label vuelve a consultar al deslizar hacia abajo', (
       tester,
