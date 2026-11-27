@@ -1,3 +1,6 @@
+import '../../features/notifications/notification_providers.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -61,6 +64,13 @@ class AdminShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final unread =
+        ref
+            .watch(notificationInboxProvider)
+            .valueOrNull
+            ?.where((item) => !item.isRead)
+            .length ??
+        0;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final selected = destinations.indexWhere(
       (item) => path == item.path || path.startsWith('${item.path}/'),
@@ -87,6 +97,20 @@ class AdminShell extends ConsumerWidget {
         foregroundColor: pirryBlack,
         title: const PirryBrand(inAppBar: true),
         actions: [
+            IconButton(
+              tooltip: 'Notificaciones, $unread sin leer',
+              onPressed: () async {
+                ref.invalidate(notificationInboxProvider);
+                await showNotificationsModal(context);
+                if (context.mounted) ref.invalidate(notificationInboxProvider);
+              },
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
+
           IconButton(
             tooltip: 'Mi cuenta',
             icon: const Icon(Icons.account_circle_outlined),
