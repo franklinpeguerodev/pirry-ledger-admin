@@ -117,4 +117,35 @@ void main() {
     expect(repository.marked, 1);
     expect(find.text('Sin leer (0)'), findsOneWidget);
   });
+
+  testWidgets(
+    'La preferencia espera al servidor y conserva su valor al fallar',
+    (tester) async {
+      final repository = Repository()
+        ..reject = true
+        ..saving = Completer<void>();
+      await tester.pumpWidget(
+        app(repository, const NotificationEmailPreference()),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pump();
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        true,
+      );
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
+        isNull,
+      );
+      repository.saving!.complete();
+      await tester.pumpAndSettle();
+      expect(repository.enabled, true);
+      expect(find.text('Preferencia rechazada.'), findsOneWidget);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
+        true,
+      );
+    },
+  );
 }

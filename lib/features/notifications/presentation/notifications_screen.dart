@@ -59,7 +59,7 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 1,
+    length: 2,
     child: Scaffold(
       appBar: AppBar(
         primary: !isModal,
@@ -76,12 +76,14 @@ class NotificationsScreen extends StatelessWidget {
         bottom: const TabBar(
           tabs: [
             Tab(text: 'Bandeja'),
+            Tab(text: 'Correo'),
           ],
         ),
       ),
       body: const TabBarView(
         children: [
           NotificationInbox(),
+          NotificationEmailPreference(),
         ],
       ),
     ),
@@ -252,4 +254,89 @@ class _NotificationInboxState extends ConsumerState<NotificationInbox> {
       ),
     );
   }
+}
+
+class NotificationEmailPreference extends ConsumerStatefulWidget {
+  const NotificationEmailPreference({super.key});
+  @override
+  ConsumerState<NotificationEmailPreference> createState() =>
+      _NotificationEmailPreferenceState();
+}
+
+class _NotificationEmailPreferenceState
+    extends ConsumerState<NotificationEmailPreference> {
+  bool _saving = false;
+  Future<void> _save(bool enabled) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await ref
+          .read(notificationsRepositoryProvider)
+          .setEmailPreference(enabled);
+      if (mounted) {
+        await waitForRefresh(
+          ref.refresh(notificationEmailPreferenceProvider.future),
+        );
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(notificationError(error))));
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _refresh() async {
+    if (_saving) return;
+    await waitForRefresh(
+      ref.refresh(notificationEmailPreferenceProvider.future),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshableBody(
+    onRefresh: _refresh,
+    child: ref
+        .watch(notificationEmailPreferenceProvider)
+        .when(
+          skipLoadingOnRefresh: false,
+          loading: () => const RefreshPlaceholder(
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, stack) => RefreshPlaceholder(
+            child: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(notificationError(error)),
+                  TextButton(
+                    onPressed: () =>
+                        ref.invalidate(notificationEmailPreferenceProvider),
+                    child: const Text('Reintentar'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          data: (enabled) => ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              SwitchListTile(
+                title: const Text('Correo de notificaciones'),
+                subtitle: const Text(
+                  'Recibir avisos por correo. La bandeja interna sigue disponible al desactivarlo.',
+                ),
+                value: enabled,
+                onChanged: _saving ? null : _save,
+              ),
+              if (_saving)
+                const LinearProgressIndicator(
+                  semanticsLabel: 'Guardando preferencia',
+                ),
+            ],
+          ),
+        ),
+  );
 }
