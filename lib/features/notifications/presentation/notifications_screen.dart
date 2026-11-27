@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'notification_format.dart';
 
 import '../notification_providers.dart';
+import 'email_queue_screen.dart';
 
 Future<void> showNotificationsModal(
   BuildContext context,
@@ -59,7 +60,7 @@ class NotificationsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DefaultTabController(
-    length: 2,
+    length: 3,
     child: Scaffold(
       appBar: AppBar(
         primary: !isModal,
@@ -77,6 +78,7 @@ class NotificationsScreen extends StatelessWidget {
           tabs: [
             Tab(text: 'Bandeja'),
             Tab(text: 'Correo'),
+            Tab(text: 'Envíos'),
           ],
         ),
       ),
@@ -84,6 +86,7 @@ class NotificationsScreen extends StatelessWidget {
         children: [
           NotificationInbox(),
           NotificationEmailPreference(),
+          EmailQueueScreen(),
         ],
       ),
     ),

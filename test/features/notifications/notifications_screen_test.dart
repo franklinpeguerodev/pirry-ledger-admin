@@ -7,6 +7,7 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_admin/features/notifications/data/notifications_repository.dart';
 import 'package:pirry_ledger_admin/features/notifications/notification_providers.dart';
 import 'package:pirry_ledger_admin/features/notifications/presentation/notifications_screen.dart';
+import 'package:pirry_ledger_admin/features/notifications/presentation/email_queue_screen.dart';
 
 class Repository extends Fake implements NotificationsRepository {
   bool read = false;
@@ -148,4 +149,62 @@ void main() {
       );
     },
   );
+
+  testWidgets('La cola pagina y reinicia la página al filtrar por estado', (
+    tester,
+  ) async {
+    final repository = Repository();
+    await tester.pumpWidget(app(repository, const EmailQueueScreen()));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Siguiente'));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    expect(repository.queries.last.offset, 50);
+    final selector = find.byType(DropdownButtonFormField<EmailQueueStatus>);
+    await tester.ensureVisible(selector);
+    await tester.tap(selector);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fallido').last);
+    await tester.pumpAndSettle();
+    expect(repository.queries.last.offset, 0);
+    expect(repository.queries.last.status, EmailQueueStatus.failed);
+  });
+  testWidgets('La campana abre un modal con pestañas y permite cerrarlo', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1080, 2220);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final repository = Repository();
+    await tester.pumpWidget(
+      app(
+        repository,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showNotificationsModal(context),
+            child: const Text('Abrir bandeja'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir bandeja'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen), findsOneWidget);
+    expect(find.byType(Dialog), findsOneWidget);
+    final modal = tester.getRect(find.byType(NotificationsScreen));
+    expect(modal.height, lessThanOrEqualTo(440));
+    expect(modal.top, greaterThan(100));
+    expect(modal.bottom, lessThan(640));
+    expect(find.byType(ModalBarrier), findsWidgets);
+    expect(find.text('Transferencia pendiente'), findsOneWidget);
+    await tester.tap(find.text('Correo'));
+    await tester.pumpAndSettle();
+    expect(find.text('Correo de notificaciones'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byTooltip('Cerrar notificaciones'));
+    await tester.pumpAndSettle();
+    expect(find.byType(NotificationsScreen), findsNothing);
+    expect(find.text('Abrir bandeja'), findsOneWidget);
+  });
 }
