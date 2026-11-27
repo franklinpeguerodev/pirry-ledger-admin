@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:pirry_ledger_core/ui/pirry_theme.dart' show pirryTheme;
 
-// Compatibilidad con las pantallas que se migran en los siguientes PR.
-export 'package:pirry_ledger_core/ui/pirry_theme.dart'
-    show PirryBrand, pirryBlack, pirryRed, pirryYellow;
-
 const adminRed = Color(0xFFB51F28);
 const adminInk = Color(0xFF171719);
 const adminSuccessContainer = Color(0xFF262629);
