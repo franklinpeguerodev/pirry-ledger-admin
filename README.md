@@ -65,6 +65,18 @@ clave intermedia cambia con mucha menos frecuencia. Si la conexion falla por
 - Con un hash incorrecto (prueba): la conexion falla con `HandshakeException`.
   Cambiar un caracter del hash, confirmar el fallo y restaurar el hash correcto.
 
+## Icono de Android
+
+El lanzador usa la misma hamburguesa blanca sobre rojo `#B51F28` de la marca
+del panel. Incluye icono adaptativo, variante monocroma para iconos temáticos
+y recursos para las cinco densidades de Android. El dibujo vectorial reproduce
+`Icons.lunch_dining_rounded`. Para aplicar cambios al icono se debe recompilar
+e instalar la app; la recarga de Flutter conserva los recursos nativos instalados.
+
+El agente compiló e instaló el APK de depuración en el Samsung SM-G998U el
+27 de noviembre de 2026 y verificó el nuevo icono en la información de la app
+de Android y en el buscador del lanzador. El análisis estático quedó sin incidencias.
+
 ## Fotos del catalogo
 
 Cada producto puede tener una foto. Solo el Administrador la sube, la
