@@ -9,6 +9,7 @@ import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dar
 import 'package:pirry_ledger_core/features/media/media_providers.dart';
 import 'package:pirry_ledger_core/features/media/product_image_cache.dart';
 import 'package:pirry_ledger_admin/features/branches/presentation/branches_screen.dart';
+import 'package:pirry_ledger_admin/features/users/presentation/users_screen.dart';
 
 
 
@@ -82,6 +83,7 @@ Future<void> pull(WidgetTester tester) async {
 void main() {
   for (final (label, screen, path) in <(String, Widget, String)>[
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
+    ('Usuarios', const UsersScreen(), '/api/admin/users'),
   ]) {
     testWidgets('$label vuelve a consultar al deslizar hacia abajo', (
       tester,
@@ -95,4 +97,17 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('El gesto permite recuperar un listado que falló al cargar', (
+    tester,
+  ) async {
+    final client = ClienteSimulado()..failures.add('/api/admin/users');
+    await tester.pumpWidget(app(client, const UsersScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('No se pudo actualizar.'), findsOneWidget);
+    client.failures.clear();
+    await pull(tester);
+    expect(client.count('/api/admin/users'), 2);
+    expect(find.text('Sin usuarios.'), findsOneWidget);
+  });
 }
