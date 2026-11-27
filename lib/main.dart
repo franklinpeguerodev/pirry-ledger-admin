@@ -16,7 +16,6 @@ void main() {
       ),
     ],
   );
-  container.read(authControllerProvider.notifier).init();
   runApp(
     UncontrolledProviderScope(
       container: container,
