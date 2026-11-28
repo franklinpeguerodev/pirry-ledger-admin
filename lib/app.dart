@@ -92,7 +92,9 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/permissions',
             pageBuilder: (context, state) =>
-                adminPage(state, const PermissionsScreen()),
+                adminPage(state, PermissionsScreen(
+                  invoiceId: state.uri.queryParameters['invoiceId'],
+                )),
           ),
           GoRoute(
             path: '/change-password',

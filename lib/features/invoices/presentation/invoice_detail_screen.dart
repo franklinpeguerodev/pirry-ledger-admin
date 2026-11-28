@@ -1,6 +1,7 @@
 import '../../notifications/notification_providers.dart';
 import '../../../shared/widgets/refreshable_body.dart';
 
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -111,17 +112,14 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     await _load();
   }
 
-  Future<void> _cancel() async {
-    try {
-      final inv = await ref.read(invoicesRepositoryProvider).cancel(widget.id);
-      if (!mounted) return;
-      setState(() => _invoice = inv);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
-      );
-    }
+  Future<void> _reviewCancellation() async {
+    await context.push(
+      Uri(
+        path: '/permissions',
+        queryParameters: {'invoiceId': widget.id},
+      ).toString(),
+    );
+    if (mounted) await _load();
   }
 
   void _showEdits() {
@@ -340,8 +338,8 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
                     ),
                   if (inv.state == 'Paid' || inv.state == 'InDebt')
                     OutlinedButton(
-                      onPressed: _cancel,
-                      child: const Text('Anular'),
+                      onPressed: _reviewCancellation,
+                      child: const Text('Revisar anulación'),
                     ),
                   TextButton(
                     onPressed: _showEdits,

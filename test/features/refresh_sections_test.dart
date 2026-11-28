@@ -1,3 +1,4 @@
+import 'package:pirry_ledger_admin/features/permissions/presentation/permissions_screen.dart';
 import 'dart:async';
 import 'package:pirry_ledger_admin/features/invoices/presentation/invoices_screen.dart';
 import 'package:pirry_ledger_admin/features/invoices/presentation/invoice_detail_screen.dart';
@@ -111,6 +112,7 @@ void main() {
     ('Reportes', const ReportsScreen(), '/api/reports/business/sales'),
     ('Facturas', const InvoicesScreen(), '/api/billing/invoices'),
     ('Detalle de factura', const InvoiceDetailScreen(id: invoiceId), '/api/billing/invoices/$invoiceId'),
+    ('Permisos', const PermissionsScreen(), '/api/permissions/requests/pending'),
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
     ('Usuarios', const UsersScreen(), '/api/admin/users'),
     ('Productos', const ProductsScreen(), '/api/billing/products'),
