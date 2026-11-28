@@ -1,4 +1,5 @@
 import 'package:pirry_ledger_core/core/http/api_client.dart';
+
 import 'invoice_models.dart';
 
 class InvoicesRepository {
@@ -26,24 +27,34 @@ class InvoicesRepository {
   }
 
   Future<Invoice> confirmTransfer(String id) async {
-    final data = await _client.post('/api/billing/invoices/$id/transfers/confirm');
+    final data = await _client.post(
+      '/api/billing/invoices/$id/transfers/confirm',
+    );
     return Invoice.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<Invoice> rejectTransfer(String id, String debtorName) async {
+  Future<Invoice> rejectTransfer(
+    String id,
+    String debtorName, {
+    required String reason,
+  }) async {
     final data = await _client.post(
       '/api/billing/invoices/$id/transfers/reject',
-      body: {'debtorName': debtorName},
+      body: {'debtorName': debtorName, 'reason': reason},
     );
     return Invoice.fromJson(data as Map<String, dynamic>);
   }
 
-  Future<Invoice> registerDebtPayment(String id, double amount) async {
+  Future<DebtSummary> registerDebtPayment(
+    String id,
+    double amount, {
+    required String method,
+  }) async {
     final data = await _client.post(
       '/api/billing/invoices/$id/payments',
-      body: {'amount': amount},
+      body: {'amount': amount, 'method': method},
     );
-    return Invoice.fromJson(data as Map<String, dynamic>);
+    return DebtSummary.fromJson(data as Map<String, dynamic>);
   }
 
   Future<Invoice> cancel(String id) async {

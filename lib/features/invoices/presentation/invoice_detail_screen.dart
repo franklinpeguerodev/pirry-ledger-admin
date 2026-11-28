@@ -1,3 +1,6 @@
+import '../../notifications/notification_providers.dart';
+import 'invoice_action_dialog.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,80 +68,31 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     }
   }
 
-  Future<void> _reject() async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Rechazar transferencia'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(labelText: 'Nombre del deudor'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Rechazar'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      final inv = await ref
-          .read(invoicesRepositoryProvider)
-          .rejectTransfer(widget.id, ctrl.text.trim());
-      if (!mounted) return;
-      setState(() => _invoice = inv);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
-      );
-    }
-  }
+  Future<void> _reject() => _openAction(isPayment: false);
 
-  Future<void> _debtPayment() async {
-    final ctrl = TextEditingController();
-    final ok = await showDialog<bool>(
+  Future<void> _debtPayment() => _openAction(isPayment: true);
+
+  Future<void> _openAction({required bool isPayment}) async {
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Abono de deuda'),
-        content: TextField(
-          controller: ctrl,
-          decoration: const InputDecoration(labelText: 'Monto'),
-          keyboardType: TextInputType.number,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Registrar'),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (context) => InvoiceActionDialog(
+        repository: ref.read(invoicesRepositoryProvider),
+        invoiceId: widget.id,
+        isPayment: isPayment,
       ),
     );
-    if (ok != true) return;
-    final amount = double.tryParse(ctrl.text.trim()) ?? 0;
-    try {
-      final inv = await ref
-          .read(invoicesRepositoryProvider)
-          .registerDebtPayment(widget.id, amount);
-      if (!mounted) return;
-      setState(() => _invoice = inv);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
-      );
-    }
+    if (!mounted || saved != true) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isPayment ? 'Abono registrado.' : 'Transferencia rechazada.',
+        ),
+      ),
+    );
+    ref.invalidate(openSalesProvider);
+    ref.invalidate(notificationInboxProvider);
+    await _load();
   }
 
   Future<void> _cancel() async {
