@@ -38,6 +38,11 @@ final openSalesProvider = FutureProvider.autoDispose((ref) {
   return ref.watch(salesRepositoryProvider).openSales();
 });
 
+final currentWeekSalesProvider = FutureProvider.autoDispose((ref) {
+  ref.watch(authControllerProvider.select((auth) => auth.isAdmin));
+  return ref.watch(salesRepositoryProvider).currentWeekSales();
+});
+
 final reportBranchesProvider = FutureProvider.autoDispose((ref) {
   ref.watch(authControllerProvider.select((auth) => auth.isAdmin));
   return ref.watch(branchesRepositoryProvider).list();

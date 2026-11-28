@@ -1,6 +1,7 @@
 import 'refreshable_body.dart';
 import '../../features/notifications/notification_providers.dart';
 import 'sales_card.dart';
+import 'weekly_sales_card.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,12 +37,14 @@ class AdminHome extends ConsumerWidget {
 
     return RefreshableBody(
       onRefresh: () async {
+        ref.invalidate(currentWeekSalesProvider);
         ref.invalidate(openSalesProvider);
         ref.invalidate(_invoiceCount);
         ref.invalidate(_productCount);
         ref.invalidate(_branchCount);
         ref.invalidate(notificationInboxProvider);
         await Future.wait<void>([
+          waitForRefresh(ref.read(currentWeekSalesProvider.future)),
           waitForRefresh(ref.read(openSalesProvider.future)),
           waitForRefresh(ref.read(_invoiceCount.future)),
           waitForRefresh(ref.read(_productCount.future)),
@@ -72,6 +75,11 @@ class AdminHome extends ConsumerWidget {
                   subtitle: 'Jornadas abiertas · todas las sucursales',
                   sales: ref.watch(openSalesProvider),
                   onRefresh: () => ref.invalidate(openSalesProvider),
+                ),
+                const SizedBox(height: 12),
+                WeeklySalesCard(
+                  report: ref.watch(currentWeekSalesProvider),
+                  onRefresh: () => ref.invalidate(currentWeekSalesProvider),
                 ),
                 const SizedBox(height: 12),
                 Wrap(
