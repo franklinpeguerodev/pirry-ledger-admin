@@ -1,7 +1,8 @@
 import 'features/debts/presentation/debts_screen.dart';
 import 'features/debts/presentation/debt_detail_screen.dart';
-import 'features/reports/presentation/reports_screen.dart';
+import 'features/business_days/presentation/business_days_screen.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
+import 'features/reports/presentation/reports_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -72,11 +73,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/invoices',
-            pageBuilder: (context, state) =>
-                adminPage(state, InvoicesScreen(
-                  businessDayId: state.uri.queryParameters['businessDayId'],
-                  branchId: state.uri.queryParameters['branchId'],
-                )),
+            pageBuilder: (context, state) => adminPage(
+              state,
+              InvoicesScreen(
+                businessDayId: state.uri.queryParameters['businessDayId'],
+                branchId: state.uri.queryParameters['branchId'],
+              ),
+            ),
             routes: [
               GoRoute(
                 path: ':id',
@@ -102,15 +105,23 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           GoRoute(
+            path: '/business-days',
+            pageBuilder: (context, state) =>
+                adminPage(state, const BusinessDaysScreen()),
+          ),
+          GoRoute(
             path: '/reports',
-            pageBuilder: (context, state) => adminPage(state, const ReportsScreen()),
+            pageBuilder: (context, state) =>
+                adminPage(state, const ReportsScreen()),
           ),
           GoRoute(
             path: '/permissions',
-            pageBuilder: (context, state) =>
-                adminPage(state, PermissionsScreen(
-                  invoiceId: state.uri.queryParameters['invoiceId'],
-                )),
+            pageBuilder: (context, state) => adminPage(
+              state,
+              PermissionsScreen(
+                invoiceId: state.uri.queryParameters['invoiceId'],
+              ),
+            ),
           ),
           GoRoute(
             path: '/change-password',

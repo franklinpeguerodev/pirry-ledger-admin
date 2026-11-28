@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:pirry_ledger_core/core/http/api_client.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_admin/features/debts/data/debts_repository.dart';
+import 'package:pirry_ledger_admin/features/business_days/data/business_days_repository.dart';
 
 import 'operation_fixtures.dart';
 
@@ -73,4 +74,45 @@ void main() {
     expect(client.path, '/api/admin/debts/factura/payments/abono/reject');
     expect(client.body, {'reason': 'No recibida'});
   });
+  test('Una sucursal sin jornada conserva la respuesta nula', () async {
+    final client = Client();
+    expect(await BusinessDaysRepository(client).current('sucursal'), isNull);
+    expect(client.path, '/api/billing/branches/sucursal/business-days/current');
+  });
+  test('El cierre y la reapertura conservan la copia guardada', () async {
+    final client = Client()..response = dayFixture(open: false);
+    final repository = BusinessDaysRepository(client);
+    final closed = await repository.close('sucursal', 'jornada');
+    expect(
+      client.path,
+      '/api/billing/branches/sucursal/business-days/jornada/close',
+    );
+    expect(closed.isOpen, false);
+    expect(closed.closing!['sold'], 150);
+    client.response = dayFixture(reopened: true);
+    final reopened = await repository.reopen('sucursal', 'jornada');
+    expect(
+      client.path,
+      '/api/billing/branches/sucursal/business-days/jornada/reopen',
+    );
+    expect(reopened.isReopened, true);
+    expect(reopened.closing, closed.closing);
+  });
+  test(
+    'El cierre rechazado conserva el mensaje y estado HTTP del servidor',
+    () async {
+      final client = Client()
+        ..error = ApiException('Hay facturas inconclusas.', statusCode: 409);
+      await expectLater(
+        BusinessDaysRepository(client).close('sucursal', 'jornada'),
+        throwsA(
+          isA<ApiException>().having(
+            (error) => error.statusCode,
+            'estado',
+            409,
+          ),
+        ),
+      );
+    },
+  );
 }
