@@ -1,3 +1,6 @@
+import 'package:pirry_ledger_admin/features/debts/presentation/debts_screen.dart';
+import 'package:pirry_ledger_admin/features/debts/presentation/debt_detail_screen.dart';
+import 'operations/operation_fixtures.dart';
 import 'package:pirry_ledger_admin/features/permissions/presentation/permissions_screen.dart';
 import 'dart:async';
 import 'package:pirry_ledger_admin/features/invoices/presentation/invoices_screen.dart';
@@ -77,6 +80,10 @@ class ClienteSimulado extends Fake implements ApiClient {
       return {'sold': 99, 'branches': []};
     }
     if (uri.path == '/api/billing/invoices/$invoiceId') return invoiceFixture();
+    if (uri.path == '/api/billing/debts/$invoiceId') return debtFixture();
+    if (uri.path == '/api/admin/debts/$invoiceId/payments') {
+      return {...historyFixture(), 'payments': []};
+    }
     for (final kind in ReportKind.values) {
       if (uri.path == '/api/reports/${kind.path}') return fixture(kind);
     }
@@ -113,6 +120,8 @@ void main() {
     ('Facturas', const InvoicesScreen(), '/api/billing/invoices'),
     ('Detalle de factura', const InvoiceDetailScreen(id: invoiceId), '/api/billing/invoices/$invoiceId'),
     ('Permisos', const PermissionsScreen(), '/api/permissions/requests/pending'),
+    ('Deudas', const DebtsScreen(), '/api/billing/debts'),
+    ('Detalle de deuda', const DebtDetailScreen(id: invoiceId), '/api/billing/debts/$invoiceId'),
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
     ('Usuarios', const UsersScreen(), '/api/admin/users'),
     ('Productos', const ProductsScreen(), '/api/billing/products'),

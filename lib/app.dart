@@ -1,3 +1,5 @@
+import 'features/debts/presentation/debts_screen.dart';
+import 'features/debts/presentation/debt_detail_screen.dart';
 import 'features/reports/presentation/reports_screen.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
 
@@ -81,6 +83,20 @@ final routerProvider = Provider<GoRouter>((ref) {
                 pageBuilder: (context, state) => adminPage(
                   state,
                   InvoiceDetailScreen(id: state.pathParameters['id']!),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/debts',
+            pageBuilder: (context, state) =>
+                adminPage(state, const DebtsScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => adminPage(
+                  state,
+                  DebtDetailScreen(id: state.pathParameters['id']!),
                 ),
               ),
             ],
