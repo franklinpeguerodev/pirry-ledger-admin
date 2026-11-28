@@ -55,6 +55,13 @@ class AdminShell extends ConsumerWidget {
       detail: Icons.payments_rounded,
     ),
     (
+      path: '/reports',
+      label: 'Reportes',
+      icon: Icons.bar_chart_outlined,
+      selected: Icons.bar_chart_rounded,
+      detail: Icons.insights_rounded,
+    ),
+    (
       path: '/permissions',
       label: 'Permisos',
       icon: Icons.lock_outline_rounded,

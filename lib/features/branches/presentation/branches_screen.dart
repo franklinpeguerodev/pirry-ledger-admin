@@ -86,6 +86,7 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
       await ref
           .read(branchesRepositoryProvider)
           .create(name: nameCtrl.text.trim(), address: addrCtrl.text.trim());
+      ref.invalidate(reportBranchesProvider);
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -105,6 +106,7 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
             address: b.address,
             active: !b.active,
           );
+      ref.invalidate(reportBranchesProvider);
       await _load();
     } catch (e) {
       if (!mounted) return;

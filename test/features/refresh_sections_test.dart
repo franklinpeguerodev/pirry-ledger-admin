@@ -1,3 +1,7 @@
+import 'package:pirry_ledger_admin/shared/widgets/admin_home.dart';
+import 'package:pirry_ledger_admin/features/reports/presentation/reports_screen.dart';
+import 'package:pirry_ledger_admin/features/reports/data/reports_repository.dart';
+import 'reports/report_fixtures.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -55,6 +59,12 @@ class ClienteSimulado extends Fake implements ApiClient {
     if (uri.path == '/api/notifications/email-queue') {
       return {'items': [], 'total': 0};
     }
+    if (uri.path == '/api/reports/business/open-sales') {
+      return {'sold': 99, 'branches': []};
+    }
+    for (final kind in ReportKind.values) {
+      if (uri.path == '/api/reports/${kind.path}') return fixture(kind);
+    }
     return [];
   }
 
@@ -83,6 +93,8 @@ Future<void> pull(WidgetTester tester) async {
 
 void main() {
   for (final (label, screen, path) in <(String, Widget, String)>[
+    ('Inicio', const AdminHome(), '/api/reports/business/open-sales'),
+    ('Reportes', const ReportsScreen(), '/api/reports/business/sales'),
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
     ('Usuarios', const UsersScreen(), '/api/admin/users'),
     ('Productos', const ProductsScreen(), '/api/billing/products'),
@@ -112,4 +124,24 @@ void main() {
     expect(client.count('/api/admin/users'), 2);
     expect(find.text('Sin usuarios.'), findsOneWidget);
   });
+
+  testWidgets('Refrescar reportes conserva las fechas elegidas', (
+    tester,
+  ) async {
+    final client = ClienteSimulado();
+    await tester.pumpWidget(app(client, const ReportsScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mes anterior'));
+    await tester.pumpAndSettle();
+    final before = client.requests.lastWhere(
+      (uri) => uri.path == '/api/reports/business/sales',
+    );
+    await pull(tester);
+    final after = client.requests.lastWhere(
+      (uri) => uri.path == '/api/reports/business/sales',
+    );
+    expect(after.queryParametersAll, before.queryParametersAll);
+    expect(client.count('/api/reports/business/sales'), 3);
+  });
+
 }
