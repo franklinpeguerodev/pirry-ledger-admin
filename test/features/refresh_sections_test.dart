@@ -1,3 +1,8 @@
+import 'package:pirry_ledger_admin/features/permissions/presentation/permissions_screen.dart';
+import 'dart:async';
+import 'package:pirry_ledger_admin/features/invoices/presentation/invoices_screen.dart';
+import 'package:pirry_ledger_admin/features/invoices/presentation/invoice_detail_screen.dart';
+import 'invoices/invoice_metadata_test.dart' show invoiceFixture;
 import 'package:pirry_ledger_admin/shared/widgets/admin_home.dart';
 import 'package:pirry_ledger_admin/features/reports/presentation/reports_screen.dart';
 import 'package:pirry_ledger_admin/features/reports/data/reports_repository.dart';
@@ -31,7 +36,11 @@ class SesionSimulada extends AuthController {
   }
 }
 
+const invoiceId = '11111111-1111-1111-1111-111111111111';
+
 class ClienteSimulado extends Fake implements ApiClient {
+  bool delayInvoices = false;
+  final invoiceRequests = <Completer<dynamic>>[];
   final requests = <Uri>[];
   final failures = <String>{};
   int count(String path) => requests.where((uri) => uri.path == path).length;
@@ -39,6 +48,11 @@ class ClienteSimulado extends Fake implements ApiClient {
   Future<dynamic> get(String path) async {
     final uri = Uri.parse(path);
     requests.add(uri);
+    if (uri.path == '/api/billing/invoices' && delayInvoices) {
+      final pending = Completer<dynamic>();
+      invoiceRequests.add(pending);
+      return pending.future;
+    }
     if (failures.contains(uri.path)) {
       throw ApiException('No se pudo actualizar.');
     }
@@ -62,6 +76,7 @@ class ClienteSimulado extends Fake implements ApiClient {
     if (uri.path == '/api/reports/business/open-sales') {
       return {'sold': 99, 'branches': []};
     }
+    if (uri.path == '/api/billing/invoices/$invoiceId') return invoiceFixture();
     for (final kind in ReportKind.values) {
       if (uri.path == '/api/reports/${kind.path}') return fixture(kind);
     }
@@ -95,6 +110,9 @@ void main() {
   for (final (label, screen, path) in <(String, Widget, String)>[
     ('Inicio', const AdminHome(), '/api/reports/business/open-sales'),
     ('Reportes', const ReportsScreen(), '/api/reports/business/sales'),
+    ('Facturas', const InvoicesScreen(), '/api/billing/invoices'),
+    ('Detalle de factura', const InvoiceDetailScreen(id: invoiceId), '/api/billing/invoices/$invoiceId'),
+    ('Permisos', const PermissionsScreen(), '/api/permissions/requests/pending'),
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
     ('Usuarios', const UsersScreen(), '/api/admin/users'),
     ('Productos', const ProductsScreen(), '/api/billing/products'),
@@ -144,4 +162,26 @@ void main() {
     expect(client.count('/api/reports/business/sales'), 3);
   });
 
+  testWidgets(
+    'Una respuesta anterior no reemplaza el listado recién actualizado',
+    (tester) async {
+      final client = ClienteSimulado()..delayInvoices = true;
+      await tester.pumpWidget(app(client, const InvoicesScreen()));
+      await tester.pump();
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, 450));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(client.invoiceRequests.length, 2);
+      client.invoiceRequests[1].complete([
+        {...invoiceFixture(), 'state': 'Paid'},
+      ]);
+      await tester.pumpAndSettle();
+      client.invoiceRequests[0].complete([
+        {...invoiceFixture(), 'state': 'Issued'},
+      ]);
+      await tester.pumpAndSettle();
+      expect(find.text('Paid'), findsOneWidget);
+      expect(find.text('Issued'), findsNothing);
+    },
+  );
 }

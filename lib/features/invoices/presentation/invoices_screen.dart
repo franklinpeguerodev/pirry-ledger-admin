@@ -1,3 +1,5 @@
+import '../../../shared/widgets/refreshable_body.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
@@ -9,7 +11,9 @@ import 'package:pirry_ledger_admin/features/invoices/data/invoice_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 
 class InvoicesScreen extends ConsumerStatefulWidget {
-  const InvoicesScreen({super.key});
+  const InvoicesScreen({super.key, this.businessDayId, this.branchId});
+  final String? businessDayId;
+  final String? branchId;
 
   @override
   ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
@@ -26,20 +30,31 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     _load();
   }
 
+  int _loadVersion = 0;
   Future<void> _load() async {
+    if (!mounted) return;
+    final requestVersion = ++_loadVersion;
     setState(() {
-      _loading = true;
+      _loading = _invoices.isEmpty;
       _error = null;
     });
     try {
       final list = await ref.read(invoicesRepositoryProvider).list();
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
-        _invoices = list;
+        _invoices = list
+            .where(
+              (invoice) =>
+                  (widget.businessDayId == null ||
+                      invoice.businessDayId == widget.businessDayId) &&
+                  (widget.branchId == null ||
+                      invoice.branchId == widget.branchId),
+            )
+            .toList();
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _error = e is ApiException ? e.message : 'No se pudo cargar.';
         _loading = false;
@@ -50,37 +65,54 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Facturas')),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
+      appBar: AppBar(
+        title: Text(
+          widget.businessDayId == null ? 'Facturas' : 'Facturas de la jornada',
+        ),
+      ),
+      body: RefreshableBody(
+        onRefresh: _load,
+        child: _loading
+            ? const RefreshPlaceholder(
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : _error != null
+            ? RefreshPlaceholder(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _load,
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              )
+            : _invoices.isEmpty
+            ? const RefreshPlaceholder(
+                child: Center(child: Text('Sin facturas.')),
+              )
+            : ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemCount: _invoices.length,
+                itemBuilder: (ctx, i) {
+                  final inv = _invoices[i];
+                  return _InvoiceCard(
+                    invoice: inv,
+                    onTap: () async {
+                    await context.push('/invoices/${inv.id}');
+                    if (mounted) await _load();
+                  },
+                  );
+                },
               ),
-            )
-          : _invoices.isEmpty
-          ? const Center(child: Text('Sin facturas.'))
-          : ListView.separated(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemCount: _invoices.length,
-              itemBuilder: (ctx, i) {
-                final inv = _invoices[i];
-                return _InvoiceCard(
-                  invoice: inv,
-                  onTap: () => context.push('/invoices/${inv.id}'),
-                );
-              },
-            ),
+      ),
     );
   }
 }
