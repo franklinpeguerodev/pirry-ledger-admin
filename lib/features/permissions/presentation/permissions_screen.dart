@@ -1,8 +1,9 @@
+import 'package:go_router/go_router.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
-import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permission_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 
@@ -184,8 +185,8 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         actions: [
           IconButton(
             icon: const Icon(Icons.bar_chart),
-            tooltip: 'Resumen de ventas de ejemplo',
-            onPressed: _showSalesSummary,
+            tooltip: 'Ver reportes de ventas',
+            onPressed: () => context.go('/reports'),
           ),
         ],
         bottom: TabBar(
@@ -223,39 +224,6 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         onPressed: _create,
         icon: const Icon(Icons.add_moderator_outlined),
         label: const Text('Nueva solicitud'),
-      ),
-    );
-  }
-
-  Future<void> _showSalesSummary() async {
-    final summary = ref
-        .read(apiClientProvider)
-        .get('/api/permissions/sales-summary');
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Resumen de ventas de ejemplo'),
-        content: FutureBuilder<dynamic>(
-          future: summary,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
-            if (snapshot.hasError) return Text(snapshot.error.toString());
-            final data = snapshot.data as Map<String, dynamic>;
-            return Text(
-              '${data['branch']} · ${data['date']}\n'
-              'Facturas: ${data['totalInvoices']}\n'
-              'Total: ${data['totalAmount']}',
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cerrar'),
-          ),
-        ],
       ),
     );
   }
