@@ -1,3 +1,9 @@
+import 'features/debts/presentation/debts_screen.dart';
+import 'features/debts/presentation/debt_detail_screen.dart';
+import 'features/business_days/presentation/business_days_screen.dart';
+import 'features/notifications/presentation/notifications_screen.dart';
+import 'features/reports/presentation/reports_screen.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -18,7 +24,10 @@ import 'shared/widgets/admin_shell.dart';
 import 'shared/widgets/admin_theme.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
-  final refresh = ValueNotifier<bool>(false);
+  // La sesión puede estar restaurada antes de crear el router.
+  final refresh = ValueNotifier<bool>(
+    ref.read(authControllerProvider).isAdmin,
+  );
   ref.listen(authControllerProvider.select((auth) => auth.isAdmin), (
     _,
     isAdmin,
@@ -64,8 +73,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/invoices',
-            pageBuilder: (context, state) =>
-                adminPage(state, const InvoicesScreen()),
+            pageBuilder: (context, state) => adminPage(
+              state,
+              InvoicesScreen(
+                businessDayId: state.uri.queryParameters['businessDayId'],
+                branchId: state.uri.queryParameters['branchId'],
+              ),
+            ),
             routes: [
               GoRoute(
                 path: ':id',
@@ -77,9 +91,37 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
           GoRoute(
-            path: '/permissions',
+            path: '/debts',
             pageBuilder: (context, state) =>
-                adminPage(state, const PermissionsScreen()),
+                adminPage(state, const DebtsScreen()),
+            routes: [
+              GoRoute(
+                path: ':id',
+                pageBuilder: (context, state) => adminPage(
+                  state,
+                  DebtDetailScreen(id: state.pathParameters['id']!),
+                ),
+              ),
+            ],
+          ),
+          GoRoute(
+            path: '/business-days',
+            pageBuilder: (context, state) =>
+                adminPage(state, const BusinessDaysScreen()),
+          ),
+          GoRoute(
+            path: '/reports',
+            pageBuilder: (context, state) =>
+                adminPage(state, const ReportsScreen()),
+          ),
+          GoRoute(
+            path: '/permissions',
+            pageBuilder: (context, state) => adminPage(
+              state,
+              PermissionsScreen(
+                invoiceId: state.uri.queryParameters['invoiceId'],
+              ),
+            ),
           ),
           GoRoute(
             path: '/change-password',
@@ -87,6 +129,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 adminPage(state, const ChangePasswordScreen()),
           ),
         ],
+      ),
+      GoRoute(
+        path: '/notifications',
+        builder: (context, state) => const NotificationsScreen(),
       ),
       GoRoute(
         path: '/blocked',
@@ -101,13 +147,79 @@ final routerProvider = Provider<GoRouter>((ref) {
   return router;
 });
 
-class PirryLedgerAdminApp extends ConsumerWidget {
+class PirryLedgerAdminApp extends ConsumerStatefulWidget {
   const PirryLedgerAdminApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PirryLedgerAdminApp> createState() =>
+      _PirryLedgerAdminAppState();
+}
+
+class _PirryLedgerAdminAppState extends ConsumerState<PirryLedgerAdminApp> {
+  bool _restoring = true;
+  String? _restoreError;
+
+  @override
+  void initState() {
+    super.initState();
+    Future.microtask(_restore);
+  }
+
+  Future<void> _restore() async {
+    setState(() {
+      _restoring = true;
+      _restoreError = null;
+    });
+    await ref.read(authControllerProvider.notifier).init();
+    if (!mounted) return;
+    setState(() {
+      _restoring = false;
+      _restoreError = ref.read(authControllerProvider).error;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_restoring || _restoreError != null) {
+      return MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: adminTheme(),
+        home: Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: _restoring
+                  ? const CircularProgressIndicator(
+                      semanticsLabel: 'Restaurando sesión',
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const AdminBrand(),
+                          const SizedBox(height: 24),
+                          Text(_restoreError!, textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: _restore,
+                            child: const Text('Reintentar'),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                setState(() => _restoreError = null),
+                            child: const Text('Ir al inicio de sesión'),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
+    }
     final router = ref.watch(routerProvider);
     return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
       title: 'Pirry Ledger Admin',
       theme: adminTheme(),
       routerConfig: router,

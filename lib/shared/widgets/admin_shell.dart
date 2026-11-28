@@ -1,3 +1,6 @@
+import '../../features/notifications/notification_providers.dart';
+import '../../features/notifications/presentation/notifications_screen.dart';
+
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
@@ -7,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
 import 'admin_theme.dart';
+import 'admin_more_menu.dart';
 
 class AdminShell extends ConsumerWidget {
   const AdminShell({required this.path, required this.child, super.key});
@@ -51,6 +55,27 @@ class AdminShell extends ConsumerWidget {
       detail: Icons.payments_rounded,
     ),
     (
+      path: '/debts',
+      label: 'Deudas',
+      icon: Icons.account_balance_wallet_outlined,
+      selected: Icons.account_balance_wallet_rounded,
+      detail: Icons.payments_rounded,
+    ),
+    (
+      path: '/business-days',
+      label: 'Jornadas',
+      icon: Icons.event_outlined,
+      selected: Icons.event_rounded,
+      detail: Icons.lock_clock_rounded,
+    ),
+    (
+      path: '/reports',
+      label: 'Reportes',
+      icon: Icons.bar_chart_outlined,
+      selected: Icons.bar_chart_rounded,
+      detail: Icons.insights_rounded,
+    ),
+    (
       path: '/permissions',
       label: 'Permisos',
       icon: Icons.lock_outline_rounded,
@@ -61,135 +86,222 @@ class AdminShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final unread =
+        ref
+            .watch(notificationInboxProvider)
+            .valueOrNull
+            ?.where((item) => !item.isRead)
+            .length ??
+        0;
+    final colors = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final selected = destinations.indexWhere(
       (item) => path == item.path || path.startsWith('${item.path}/'),
     );
     final mobileDestinations = destinations
-        .where((item) => item.path != '/branches')
+        .where(
+          (item) => const [
+            '/home',
+            '/invoices',
+            '/debts',
+            '/reports',
+          ].contains(item.path),
+        )
         .toList();
     final mobileIndex = mobileDestinations.indexWhere(
       (item) => path == item.path || path.startsWith('${item.path}/'),
     );
-    final activeMobileIndex = mobileIndex < 0 ? 0 : mobileIndex;
+    final activeMobileIndex = mobileIndex < 0
+        ? mobileDestinations.length
+        : mobileIndex;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final secondaryDestination =
+        selected >= 0 &&
+        !mobileDestinations.any(
+          (item) => item.path == destinations[selected].path,
+        );
+    final canPop = context.canPop();
+    final returnToHome = secondaryDestination && !canPop;
+    void goBack() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go('/home');
+      }
+    }
+
     void navigate(int index) => context.go(destinations[index].path);
 
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: false,
-        elevation: 1,
-        scrolledUnderElevation: 1,
-        shadowColor: Theme.of(context).colorScheme.shadow
-            .withValues(alpha: .14),
-        surfaceTintColor: Colors.transparent,
-        backgroundColor: Colors.white,
-        foregroundColor: pirryBlack,
-        title: const PirryBrand(inAppBar: true),
-        actions: [
-          IconButton(
-            tooltip: 'Mi cuenta',
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () async {
-              final action = await showDialog<_AccountAction>(
-                context: context,
-                barrierColor: Theme.of(context).colorScheme.scrim
-                    .withValues(alpha: .30),
-                builder: (context) => Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Positioned.fill(
-                      child: IgnorePointer(
-                        child: BackdropFilter(
-                          filter: ImageFilter.blur(sigmaX: 0.8, sigmaY: 0.8),
-                          child: const SizedBox.expand(),
+    return PopScope(
+      canPop: !returnToHome,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop && returnToHome) context.go('/home');
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: false,
+          leading: secondaryDestination
+              ? IconButton(
+                  key: const Key('backToMainMenu'),
+                  tooltip: canPop ? 'Volver' : 'Volver al inicio',
+                  onPressed: goBack,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                )
+              : null,
+          elevation: 1,
+          scrolledUnderElevation: 1,
+          shadowColor: Theme.of(context).colorScheme.shadow
+              .withValues(alpha: .14),
+          surfaceTintColor: Colors.transparent,
+          backgroundColor: colors.surface,
+          foregroundColor: colors.onSurface,
+          title: const AdminBrand(),
+          actions: [
+            IconButton(
+              tooltip: 'Notificaciones, $unread sin leer',
+              onPressed: () async {
+                ref.invalidate(notificationInboxProvider);
+                await showNotificationsModal(context);
+                if (context.mounted) ref.invalidate(notificationInboxProvider);
+              },
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                label: Text(unread > 99 ? '99+' : '$unread'),
+                child: const Icon(Icons.notifications_outlined),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Mi cuenta',
+              icon: const Icon(Icons.account_circle_outlined),
+              onPressed: () async {
+                final action = await showDialog<_AccountAction>(
+                  context: context,
+                  barrierColor: Theme.of(context).colorScheme.scrim
+                      .withValues(alpha: .30),
+                  builder: (context) => Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 0.8, sigmaY: 0.8),
+                            child: const SizedBox.expand(),
+                          ),
                         ),
                       ),
-                    ),
-                    const _AccountDialog(),
-                  ],
-                ),
-              );
-              if (!context.mounted) return;
-              switch (action) {
-                case _AccountAction.password:
-                  context.push('/change-password');
-                case _AccountAction.logout:
-                  ref.read(authControllerProvider.notifier).logout();
-                case null:
-                  break;
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
-      ),
-      body: Row(
-        children: [
-          if (wide) ...[
-            NavigationRail(
-              extended: true,
-              selectedIndex: selected < 0 ? null : selected,
-              onDestinationSelected: navigate,
-              destinations: [
-                for (final item in destinations)
-                  NavigationRailDestination(
-                    icon: AdminMenuIcon(icon: item.icon, detail: item.detail),
-                    selectedIcon: AdminMenuIcon(
-                      icon: item.selected,
-                      detail: item.detail,
-                      selected: true,
-                    ),
-                    label: Text(item.label),
+                      const _AccountDialog(),
+                    ],
                   ),
-              ],
+                );
+                if (!context.mounted) return;
+                switch (action) {
+                  case _AccountAction.password:
+                    context.push('/change-password');
+                  case _AccountAction.logout:
+                    ref.read(authControllerProvider.notifier).logout();
+                  case null:
+                    break;
+                }
+              },
             ),
-            const VerticalDivider(width: 1),
+            const SizedBox(width: 8),
           ],
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1120),
-                child: child,
+        ),
+        body: Row(
+          children: [
+            if (wide) ...[
+              NavigationRail(
+                extended: true,
+                selectedIndex: selected < 0 ? null : selected,
+                onDestinationSelected: navigate,
+                destinations: [
+                  for (final item in destinations)
+                    NavigationRailDestination(
+                      icon: AdminMenuIcon(icon: item.icon, detail: item.detail),
+                      selectedIcon: AdminMenuIcon(
+                        icon: item.selected,
+                        detail: item.detail,
+                        selected: true,
+                      ),
+                      label: Text(item.label),
+                    ),
+                ],
+              ),
+              const VerticalDivider(width: 1),
+            ],
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1120),
+                  child: child,
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-      bottomNavigationBar: wide
-          ? null
-          : NavigationBar(
-              backgroundColor: Colors.white,
-              surfaceTintColor: Colors.transparent,
-              indicatorColor: pirryYellow,
-              labelTextStyle: const WidgetStatePropertyAll(
-                TextStyle(color: pirryBlack),
-              ),
-              selectedIndex: activeMobileIndex,
-              onDestinationSelected: (index) =>
-                  context.go(mobileDestinations[index].path),
-              animationDuration: reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 280),
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              destinations: [
-                for (final item in mobileDestinations)
-                  NavigationDestination(
-                    icon: AdminMenuIcon(
-                      icon: item.icon,
-                      detail: item.detail,
-                      foregroundColor: pirryBlack,
+          ],
+        ),
+        bottomNavigationBar: wide
+            ? null
+            : NavigationBar(
+                backgroundColor: colors.surface,
+                surfaceTintColor: Colors.transparent,
+                indicatorColor: colors.primaryContainer,
+                labelTextStyle: WidgetStatePropertyAll(
+                  TextStyle(color: colors.onSurface, fontSize: 12),
+                ),
+                selectedIndex: activeMobileIndex,
+                onDestinationSelected: (index) async {
+                  if (index < mobileDestinations.length) {
+                    context.go(mobileDestinations[index].path);
+                    return;
+                  }
+                  final selected = await showAdminMoreMenu(
+                    context,
+                    currentPath: path,
+                    items: [
+                      for (final item in destinations.where(
+                        (item) => !mobileDestinations.any(
+                          (primary) => primary.path == item.path,
+                        ),
+                      ))
+                        AdminMoreMenuItem(
+                          path: item.path,
+                          title: item.label,
+                          icon: item.selected,
+                          detailIcon: item.detail,
+                        ),
+                    ],
+                  );
+                  if (selected != null && context.mounted) context.go(selected);
+                },
+                animationDuration: reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 200),
+                labelBehavior:
+                    NavigationDestinationLabelBehavior.onlyShowSelected,
+                destinations: [
+                  for (final item in mobileDestinations)
+                    NavigationDestination(
+                      icon: AdminMenuIcon(
+                        icon: item.icon,
+                        detail: item.detail,
+                        foregroundColor: colors.onSurface,
+                      ),
+                      selectedIcon: AdminMenuIcon(
+                        icon: item.selected,
+                        detail: item.detail,
+                        selected: true,
+                        foregroundColor: colors.onSurface,
+                      ),
+                      label: item.label,
                     ),
-                    selectedIcon: AdminMenuIcon(
-                      icon: item.selected,
-                      detail: item.detail,
-                      selected: true,
-                      foregroundColor: pirryBlack,
-                    ),
-                    label: item.label,
+                  const NavigationDestination(
+                    icon: Icon(Icons.apps_outlined),
+                    selectedIcon: Icon(Icons.apps_rounded),
+                    label: 'Más',
                   ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -348,11 +460,11 @@ class AdminMenuIcon extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: TweenAnimationBuilder<double>(
               key: ValueKey(selected),
-              tween: Tween(begin: selected ? .78 : 1, end: 1),
+              tween: Tween(begin: selected ? .92 : 1, end: 1),
               duration: MediaQuery.disableAnimationsOf(context)
                   ? Duration.zero
-                  : const Duration(milliseconds: 430),
-              curve: Curves.easeOutBack,
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               builder: (context, scale, child) =>
                   Transform.scale(scale: scale, child: child),
               child: Icon(icon, size: 24, color: foregroundColor),
@@ -364,9 +476,9 @@ class AdminMenuIcon extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: selected ? pirryRed : pirryYellow,
+                color: selected ? colors.primary : colors.surfaceContainerHigh,
                 border: Border.all(
-                  color: selected ? pirryYellow : colors.surface,
+                  color: selected ? colors.primary : colors.surface,
                 ),
               ),
               child: Padding(
@@ -374,7 +486,7 @@ class AdminMenuIcon extends StatelessWidget {
                 child: Icon(
                   detail,
                   size: 9,
-                  color: selected ? Colors.white : pirryBlack,
+                  color: selected ? colors.onPrimary : colors.onSurface,
                 ),
               ),
             ),

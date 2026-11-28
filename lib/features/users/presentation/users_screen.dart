@@ -1,3 +1,5 @@
+import '../../../shared/widgets/refreshable_body.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
@@ -26,20 +28,23 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     _load();
   }
 
+  int _loadVersion = 0;
   Future<void> _load() async {
+    if (!mounted) return;
+    final requestVersion = ++_loadVersion;
     setState(() {
-      _loading = true;
+      _loading = _users.isEmpty;
       _error = null;
     });
     try {
       final list = await ref.read(usersRepositoryProvider).list();
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _users = list;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _error = e is ApiException ? e.message : 'No se pudo cargar la lista.';
         _loading = false;
@@ -196,6 +201,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     try {
       await ref.read(usersRepositoryProvider).unlock(user.id);
       if (!mounted) return;
+      await _load();
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Usuario desbloqueado.')));
     } catch (e) {
@@ -245,6 +252,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     try {
       await ref.read(usersRepositoryProvider).assignBranch(user.id, selected!);
       if (!mounted) return;
+      await _load();
+      if (!mounted) return;
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('Sucursal asignada.')));
     } catch (e) {
@@ -279,6 +288,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     try {
       await ref.read(usersRepositoryProvider).forceReset(user.id);
       if (!mounted) return;
+      await _load();
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Restablecimiento forzado.')),
       );
@@ -299,70 +310,80 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('Nuevo usuario'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
+      body: RefreshableBody(
+        onRefresh: _load,
+        child: _loading
+            ? const RefreshPlaceholder(
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : _error != null
+            ? RefreshPlaceholder(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _load,
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
                   ),
-                ],
+                ),
+              )
+            : _users.isEmpty
+            ? const RefreshPlaceholder(
+                child: Center(child: Text('Sin usuarios.')),
+              )
+            : RefreshIndicator(
+                onRefresh: _load,
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(height: 8),
+                  itemCount: _users.length,
+                  itemBuilder: (ctx, i) {
+                    final u = _users[i];
+                    return _UserCard(
+                      user: u,
+                      actions: PopupMenuButton<String>(
+                        tooltip: 'Acciones de usuario',
+                        onSelected: (value) {
+                          if (value == 'role') _changeRole(u);
+                          if (value == 'toggle') _toggleActive(u);
+                          if (value == 'reset') _forceReset(u);
+                          if (value == 'unlock') _unlock(u);
+                          if (value == 'assign') _assignBranch(u);
+                        },
+                        itemBuilder: (ctx) => [
+                          const PopupMenuItem(
+                            value: 'role',
+                            child: Text('Cambiar rol'),
+                          ),
+                          PopupMenuItem(
+                            value: 'toggle',
+                            child: Text(u.active ? 'Desactivar' : 'Reactivar'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'reset',
+                            child: Text('Forzar restablecimiento'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'unlock',
+                            child: Text('Desbloquear'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'assign',
+                            child: Text('Asignar sucursal'),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
               ),
-            )
-          : _users.isEmpty
-          ? const Center(child: Text('Sin usuarios.'))
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-                separatorBuilder: (context, index) => const SizedBox(height: 8),
-                itemCount: _users.length,
-                itemBuilder: (ctx, i) {
-                  final u = _users[i];
-                  return _UserCard(
-                    user: u,
-                    actions: PopupMenuButton<String>(
-                      tooltip: 'Acciones de usuario',
-                      onSelected: (value) {
-                        if (value == 'role') _changeRole(u);
-                        if (value == 'toggle') _toggleActive(u);
-                        if (value == 'reset') _forceReset(u);
-                        if (value == 'unlock') _unlock(u);
-                        if (value == 'assign') _assignBranch(u);
-                      },
-                      itemBuilder: (ctx) => [
-                        const PopupMenuItem(
-                          value: 'role',
-                          child: Text('Cambiar rol'),
-                        ),
-                        PopupMenuItem(
-                          value: 'toggle',
-                          child: Text(u.active ? 'Desactivar' : 'Reactivar'),
-                        ),
-                        const PopupMenuItem(
-                          value: 'reset',
-                          child: Text('Forzar restablecimiento'),
-                        ),
-                        const PopupMenuItem(
-                          value: 'unlock',
-                          child: Text('Desbloquear'),
-                        ),
-                        const PopupMenuItem(
-                          value: 'assign',
-                          child: Text('Asignar sucursal'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
+      ),
     );
   }
 }

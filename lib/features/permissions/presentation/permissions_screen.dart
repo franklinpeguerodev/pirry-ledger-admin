@@ -1,13 +1,18 @@
+import '../../notifications/notification_providers.dart';
+import '../../../shared/widgets/refreshable_body.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
-import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
+import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permission_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 
 class PermissionsScreen extends ConsumerStatefulWidget {
-  const PermissionsScreen({super.key});
+  const PermissionsScreen({super.key, this.invoiceId});
+
+  final String? invoiceId;
 
   @override
   ConsumerState<PermissionsScreen> createState() => _PermissionsScreenState();
@@ -20,6 +25,7 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
   List<PermissionRequest> _pending = const [];
   List<PermissionRequest> _mine = const [];
   bool _loading = true;
+  bool _resolving = false;
   String? _error;
 
   @override
@@ -34,23 +40,26 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     super.dispose();
   }
 
+  int _loadVersion = 0;
   Future<void> _load() async {
+    if (!mounted) return;
+    final requestVersion = ++_loadVersion;
     setState(() {
-      _loading = true;
+      _loading = _pending.isEmpty && _mine.isEmpty;
       _error = null;
     });
     try {
       final repo = ref.read(permissionsRepositoryProvider);
       final pending = await repo.pending();
       final mine = await repo.mine();
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _pending = pending;
         _mine = mine;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _error = e is ApiException ? e.message : 'No se pudo cargar.';
         _loading = false;
@@ -58,19 +67,56 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     }
   }
 
-  Future<void> _approve(PermissionRequest r) async {
+  Future<void> _approve(PermissionRequest request) async {
+    if (_resolving) return;
+    setState(() => _resolving = true);
     try {
-      await ref.read(permissionsRepositoryProvider).approve(r.id);
-      await _load();
-    } catch (e) {
+      if (request.cancellationInvoiceId != null) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Aprobar anulación'),
+            content: Text(
+              'Se anulará la factura ${request.cancellationInvoiceId}.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Volver'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Aprobar y anular'),
+              ),
+            ],
+          ),
+        );
+        if (!mounted || confirmed != true) return;
+      }
+      await ref.read(permissionsRepositoryProvider).approve(request.id);
+      if (mounted) {
+        ref.invalidate(openSalesProvider);
+        ref.invalidate(notificationInboxProvider);
+        await _load();
+      }
+    } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
+        SnackBar(
+          content: Text(
+            error is ApiException
+                ? error.message
+                : 'No se pudo aprobar la solicitud.',
+          ),
+        ),
       );
+    } finally {
+      if (mounted) setState(() => _resolving = false);
     }
   }
 
   Future<void> _reject(PermissionRequest r) async {
+    if (_resolving) return;
     final reason = await showDialog<String>(
       context: context,
       builder: (ctx) {
@@ -97,6 +143,9 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     if (reason == null) return;
     try {
       await ref.read(permissionsRepositoryProvider).reject(r.id, reason);
+      if (!mounted) return;
+      ref.invalidate(openSalesProvider);
+      ref.invalidate(notificationInboxProvider);
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -133,6 +182,9 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     if (name == null || name.trim().isEmpty) return;
     try {
       await ref.read(permissionsRepositoryProvider).create(name.trim());
+      if (!mounted) return;
+      ref.invalidate(openSalesProvider);
+      ref.invalidate(notificationInboxProvider);
       await _load();
     } catch (e) {
       if (!mounted) return;
@@ -142,9 +194,25 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     }
   }
 
-  Widget _list(List<PermissionRequest> items, {required bool showActions}) {
+  Widget _list(List<PermissionRequest> requests, {required bool showActions}) {
+    final items = requests
+        .where(
+          (request) =>
+              widget.invoiceId == null ||
+              request.cancellationInvoiceId == widget.invoiceId,
+        )
+        .toList();
     if (items.isEmpty) {
-      return const Center(child: Text('Sin solicitudes.'));
+      return RefreshPlaceholder(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Text(
+              widget.invoiceId == null ? 'Sin solicitudes.' : 'No hay solicitudes para esta factura. El emisor solicita la anulación desde la app de caja.',
+            ),
+          ),
+        ),
+      );
     }
     return ListView.separated(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
@@ -154,19 +222,38 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         final r = items[i];
         return ListTile(
           leading: const CircleAvatar(child: Icon(Icons.shield_outlined)),
-          title: Text(r.requestedPermission),
-          subtitle: Text('Estado: ${r.state}'),
+          title: Text(
+            r.cancellationInvoiceId == null
+                ? r.requestedPermission
+                : 'Anulación de factura',
+          ),
+          subtitle: Text(
+            r.cancellationInvoiceId == null
+                ? 'Estado: ${r.state}'
+                : 'Factura: ${r.cancellationInvoiceId}\nEstado: ${r.state}',
+          ),
+          onTap: r.cancellationInvoiceId == null
+              ? null
+              : () async {
+                  await context.push('/invoices/${r.cancellationInvoiceId}');
+                  if (mounted) await _load();
+                },
           trailing: showActions && r.isPending
               ? Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.check, color: Colors.green),
-                      onPressed: () => _approve(r),
+                      icon: const Icon(Icons.check),
+                      tooltip: 'Aprobar solicitud',
+                      onPressed: _resolving ? null : () => _approve(r),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: Colors.red),
-                      onPressed: () => _reject(r),
+                      icon: Icon(
+                        Icons.close,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      tooltip: 'Rechazar solicitud',
+                      onPressed: _resolving ? null : () => _reject(r),
                     ),
                   ],
                 )
@@ -180,12 +267,14 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Permisos'),
+        title: Text(
+          widget.invoiceId == null ? 'Permisos' : 'Anulación de factura',
+        ),
         actions: [
           IconButton(
             icon: const Icon(Icons.bar_chart),
-            tooltip: 'Resumen de ventas de ejemplo',
-            onPressed: _showSalesSummary,
+            tooltip: 'Ver reportes de ventas',
+            onPressed: () => context.go('/reports'),
           ),
         ],
         bottom: TabBar(
@@ -196,67 +285,45 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
           ],
         ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
+      body: RefreshableBody(
+        onRefresh: () async {
+          if (!_resolving) await _load();
+        },
+        child: _loading
+            ? const RefreshPlaceholder(
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : _error != null
+            ? RefreshPlaceholder(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _load,
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
                   ),
+                ),
+              )
+            : TabBarView(
+                controller: _tabs,
+                children: [
+                  _list(_pending, showActions: true),
+                  _list(_mine, showActions: false),
                 ],
               ),
-            )
-          : TabBarView(
-              controller: _tabs,
-              children: [
-                _list(_pending, showActions: true),
-                _list(_mine, showActions: false),
-              ],
+      ),
+      floatingActionButton: widget.invoiceId != null
+          ? null
+          : FloatingActionButton.extended(
+              onPressed: _create,
+              icon: const Icon(Icons.add_moderator_outlined),
+              label: const Text('Nueva solicitud'),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _create,
-        icon: const Icon(Icons.add_moderator_outlined),
-        label: const Text('Nueva solicitud'),
-      ),
-    );
-  }
-
-  Future<void> _showSalesSummary() async {
-    final summary = ref
-        .read(apiClientProvider)
-        .get('/api/permissions/sales-summary');
-    await showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Resumen de ventas de ejemplo'),
-        content: FutureBuilder<dynamic>(
-          future: summary,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator();
-            }
-            if (snapshot.hasError) return Text(snapshot.error.toString());
-            final data = snapshot.data as Map<String, dynamic>;
-            return Text(
-              '${data['branch']} · ${data['date']}\n'
-              'Facturas: ${data['totalInvoices']}\n'
-              'Total: ${data['totalAmount']}',
-            );
-          },
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
     );
   }
 }

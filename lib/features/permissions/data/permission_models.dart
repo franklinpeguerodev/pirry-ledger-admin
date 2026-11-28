@@ -12,7 +12,8 @@ class PermissionRequest {
     this.rejectedAtUtc,
   });
 
-  factory PermissionRequest.fromJson(Map<String, dynamic> json) => PermissionRequest(
+  factory PermissionRequest.fromJson(Map<String, dynamic> json) =>
+      PermissionRequest(
         id: json['id'] as String,
         requesterId: json['requesterId'] as String,
         requestedPermission: json['requestedPermission'] as String? ?? '',
@@ -43,4 +44,7 @@ class PermissionRequest {
   final DateTime? rejectedAtUtc;
 
   bool get isPending => state == 'Pending';
+  String? get cancellationInvoiceId => RegExp(
+    r'^CancelInvoice:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$',
+  ).firstMatch(requestedPermission)?.group(1);
 }

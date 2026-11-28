@@ -49,3 +49,7 @@ app.*.map.json
 
 # Local dev only (never commit)
 pubspec_overrides.yaml
+
+# Repo-local assistant instructions and skills
+/AGENTS.md
+/.agents/skills/

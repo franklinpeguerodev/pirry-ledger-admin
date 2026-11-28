@@ -1,14 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
-import '../../../shared/widgets/admin_theme.dart';
-import 'account_access_dialog.dart';
+import 'access_components.dart';
+import 'account_access_screen.dart';
+import 'login_components.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
-
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
@@ -17,27 +16,26 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _obscure = true;
+  String? _error;
+  String? _notice;
 
-  Future<void> _openAccountAction(AccountAction action) async {
-    final completed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AccountAccessDialog(
-        action: action,
-        email: _emailController.text.trim(),
+  Future<void> _openHelp() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    final result = await Navigator.of(context).push<AccountAccessResult>(
+      MaterialPageRoute(
+        builder: (_) =>
+            AccountAccessScreen(email: _emailController.text.trim()),
       ),
     );
-    if (!mounted || completed != true) return;
-    final message = switch (action) {
-      AccountAction.resendActivation =>
-        'Si la cuenta puede activarse, recibirás un enlace por correo.',
-      AccountAction.recover =>
-        'Si la cuenta admite recuperación, recibirás instrucciones por correo.',
-      AccountAction.reset =>
-        'Contraseña actualizada. Ya puedes iniciar sesión.',
-    };
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(message)));
+    if (!mounted || result == null) return;
+    setState(() {
+      _emailController.text = result.email;
+      if (result.passwordChanged) {
+        _passwordController.clear();
+        _error = null;
+        _notice = 'Contraseña actualizada. Inicia sesión para continuar.';
+      }
+    });
   }
 
   @override
@@ -48,7 +46,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (ref.read(authControllerProvider).isLoading ||
+        !_formKey.currentState!.validate()) {
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      _error = null;
+      _notice = null;
+    });
     final controller = ref.read(authControllerProvider.notifier);
     final ok = await controller.login(
       _emailController.text.trim(),
@@ -56,110 +62,97 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
     if (!mounted) return;
     if (!ok) {
-      final err = ref.read(authControllerProvider).error;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(err ?? 'No se pudo iniciar sesion.')),
+      setState(
+        () => _error =
+            ref.read(authControllerProvider).error ??
+            'No se pudo iniciar sesión.',
       );
       return;
     }
-    final auth = ref.read(authControllerProvider);
-    if (!auth.isAdmin) {
+    if (!ref.read(authControllerProvider).isAdmin) {
       await controller.logout();
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Acceso solo para administradores.')),
-      );
+      if (mounted) setState(() => _error = 'Acceso solo para administradores.');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 400),
-              child: Column(
-                children: [
-                  const PirryBrand(),
-                  const SizedBox(height: 24),
-                  Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Iniciar sesión',
-                              style: Theme.of(context).textTheme.headlineSmall,
-                            ),
-                            const SizedBox(height: 24),
-                            TextFormField(
-                              controller: _emailController,
-                              decoration: const InputDecoration(
-                                labelText: 'Correo electrónico',
-                              ),
-                              keyboardType: TextInputType.emailAddress,
-                              validator: (v) => (v == null || v.trim().isEmpty)
-                                  ? 'Requerido'
-                                  : null,
-                            ),
-                            const SizedBox(height: 12),
-                            TextFormField(
-                              controller: _passwordController,
-                              decoration: InputDecoration(
-                                labelText: 'Contraseña',
-                                suffixIcon: IconButton(
-                                  icon: Icon(
-                                    _obscure
-                                        ? Icons.visibility
-                                        : Icons.visibility_off,
-                                  ),
-                                  onPressed: () =>
-                                      setState(() => _obscure = !_obscure),
-                                ),
-                              ),
-                              obscureText: _obscure,
-                              validator: (v) =>
-                                  (v == null || v.isEmpty) ? 'Requerido' : null,
-                            ),
-                            const SizedBox(height: 24),
-                            SizedBox(
-                              width: double.infinity,
-                              child: FilledButton(
-                                onPressed: auth.isLoading ? null : _submit,
-                                child: auth.isLoading
-                                    ? const SizedBox(
-                                        height: 20,
-                                        width: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : const Text('Entrar al panel'),
-                              ),
-                            ),
-                            for (final action in AccountAction.values)
-                              TextButton(
-                                onPressed: auth.isLoading
-                                    ? null
-                                    : () => _openAccountAction(action),
-                                child: Text(action.label),
-                              ),
-                          ],
+      backgroundColor: theme.colorScheme.surface,
+      body: DecoratedBox(
+        decoration: loginBackgroundDecoration,
+        child: AccessLayout(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const LoginBrand(),
+              const SizedBox(height: 28),
+              LoginPanel(
+                child: Form(
+                  key: _formKey,
+                  child: AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Iniciar sesión',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleLarge,
                         ),
-                      ),
+                        const SizedBox(height: 24),
+                        TextFormField(
+                          key: const Key('loginEmail'),
+                          controller: _emailController,
+                          enabled: !auth.isLoading,
+                          decoration: const InputDecoration(
+                            labelText: 'Correo electrónico',
+                            prefixIcon: Icon(Icons.alternate_email_rounded),
+                          ),
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          autofillHints: const [AutofillHints.username],
+                          textInputAction: TextInputAction.next,
+                          validator: validateAccessEmail,
+                        ),
+                        const SizedBox(height: 16),
+                        AccessPasswordField(
+                          key: const Key('loginPassword'),
+                          controller: _passwordController,
+                          label: 'Contraseña',
+                          enabled: !auth.isLoading,
+                          autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                          validator: (value) => value == null || value.isEmpty
+                              ? 'Introduce tu contraseña.'
+                              : null,
+                        ),
+                        const SizedBox(height: 24),
+                        if (_error != null)
+                          AccessNotice(message: _error!, isError: true),
+                        if (_notice != null) AccessNotice(message: _notice!),
+                        AccessSubmitButton(
+                          saving: auth.isLoading,
+                          label: 'Entrar al panel',
+                          onPressed: _submit,
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: theme.colorScheme.onSurfaceVariant,
+                            minimumSize: const Size.fromHeight(48),
+                          ),
+                          onPressed: auth.isLoading ? null : _openHelp,
+                          child: const Text('¿No puedes entrar?'),
+                        ),
+                      ],
                     ),
                   ),
-                ],
+                ),
               ),
-            ),
+            ],
           ),
         ),
       ),

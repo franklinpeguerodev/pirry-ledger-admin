@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
 import '../data/product_models.dart';
 import '../data/products_repository.dart';
+import '../../../shared/widgets/refreshable_body.dart';
 
 class ProductCategoriesScreen extends StatefulWidget {
   const ProductCategoriesScreen({super.key, required this.repository});
@@ -24,8 +24,12 @@ class _ProductCategoriesScreenState extends State<ProductCategoriesScreen> {
     _categories = widget.repository.listCategories();
   }
 
-  void _reload() {
-    setState(() => _categories = widget.repository.listCategories());
+  Future<void> _reload() async {
+    final request = widget.repository.listCategories();
+    setState(() {
+      _categories = request;
+    });
+    await waitForRefresh(request);
   }
 
   Future<void> _edit({
@@ -48,10 +52,14 @@ class _ProductCategoriesScreenState extends State<ProductCategoriesScreen> {
           child: AlertDialog(
             title: Row(
               children: [
-                const CircleAvatar(
-                  backgroundColor: pirryYellow,
-                  foregroundColor: pirryBlack,
-                  child: Icon(Icons.account_tree_outlined),
+                CircleAvatar(
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .secondaryContainer,
+                  foregroundColor: Theme.of(context)
+                      .colorScheme
+                      .onSecondaryContainer,
+                  child: const Icon(Icons.account_tree_outlined),
                 ),
                 const SizedBox(width: 12),
                 Expanded(child: Text(editing ? 'Editar $kind' : 'Nueva $kind')),
@@ -138,7 +146,7 @@ class _ProductCategoriesScreenState extends State<ProductCategoriesScreen> {
         ),
       ),
     );
-    if (saved == true && mounted) _reload();
+    if (saved == true && mounted) await _reload();
   }
 
   @override
@@ -149,109 +157,122 @@ class _ProductCategoriesScreenState extends State<ProductCategoriesScreen> {
       icon: const Icon(Icons.add_circle_outline_rounded),
       label: const Text('Nueva categoría'),
     ),
-    body: FutureBuilder<List<ProductCategory>>(
-      future: _categories,
-      builder: (context, snapshot) {
-        final refreshing = snapshot.connectionState != ConnectionState.done;
-        if (refreshing && !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
-        }
-        if (snapshot.hasError) {
-          return Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('No se pudieron cargar las categorías.'),
-                const SizedBox(height: 12),
-                FilledButton(
-                  onPressed: _reload,
-                  child: const Text('Reintentar'),
-                ),
-              ],
-            ),
-          );
-        }
-        final categories = snapshot.requireData;
-        if (categories.isEmpty && !refreshing) {
-          return const Center(child: Text('Aún no hay categorías.'));
-        }
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-          children: [
-            if (refreshing)
-              const LinearProgressIndicator(
-                semanticsLabel: 'Actualizando categorías',
-              ),
-            for (final category in categories)
-              Card(
-                key: ValueKey(category.id),
-                margin: const EdgeInsets.only(bottom: 14),
-                clipBehavior: Clip.antiAlias,
-                child: ExpansionTile(
-                  key: PageStorageKey(category.id),
-                  leading: const Icon(Icons.account_tree_outlined),
-                  title: Text(category.name),
+    body: RefreshableBody(
+      onRefresh: _reload,
+      child: FutureBuilder<List<ProductCategory>>(
+        future: _categories,
+        builder: (context, snapshot) {
+          final refreshing = snapshot.connectionState != ConnectionState.done;
+          if (refreshing && !snapshot.hasData) {
+            return const RefreshPlaceholder(
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snapshot.hasError) {
+            return RefreshPlaceholder(
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FilledButton.tonalIcon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: pirryYellow,
-                            foregroundColor: pirryBlack,
-                          ),
-                          icon: const Icon(Icons.drive_file_rename_outline),
-                          label: const Text('Editar categoría'),
-                          onPressed: () =>
-                              _edit(category: category, isSubcategory: false),
-                        ),
-                      ),
-                    ),
-                    const Divider(height: 1, indent: 16, endIndent: 16),
-                    ListTile(
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                      ),
-                      title: Text(
-                        'Subcategorías',
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      subtitle: category.subcategories.isEmpty
-                          ? const Text('Aún no hay subcategorías.')
-                          : null,
-                    ),
-                    for (final subcategory in category.subcategories)
-                      ListTile(
-                        dense: true,
-                        contentPadding: const EdgeInsets.only(
-                          left: 32,
-                          right: 16,
-                        ),
-                        leading: const Icon(Icons.subdirectory_arrow_right),
-                        title: Text(subcategory.name),
-                        trailing: IconButton(
-                          tooltip: 'Editar subcategoría',
-                          icon: const Icon(Icons.edit_outlined),
-                          onPressed: () => _edit(
-                            category: category,
-                            subcategory: subcategory,
-                            isSubcategory: true,
-                          ),
-                        ),
-                      ),
-                    ListTile(
-                      leading: const Icon(Icons.add),
-                      title: const Text('Nueva subcategoría'),
-                      onTap: () =>
-                          _edit(category: category, isSubcategory: true),
+                    const Text('No se pudieron cargar las categorías.'),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: _reload,
+                      child: const Text('Reintentar'),
                     ),
                   ],
                 ),
               ),
-          ],
-        );
-      },
+            );
+          }
+          final categories = snapshot.requireData;
+          if (categories.isEmpty && !refreshing) {
+            return const RefreshPlaceholder(
+              child: Center(child: Text('Aún no hay categorías.')),
+            );
+          }
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+            children: [
+              if (refreshing)
+                const LinearProgressIndicator(
+                  semanticsLabel: 'Actualizando categorías',
+                ),
+              for (final category in categories)
+                Card(
+                  key: ValueKey(category.id),
+                  margin: const EdgeInsets.only(bottom: 14),
+                  clipBehavior: Clip.antiAlias,
+                  child: ExpansionTile(
+                    key: PageStorageKey(category.id),
+                    leading: const Icon(Icons.account_tree_outlined),
+                    title: Text(category.name),
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: FilledButton.tonalIcon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .secondaryContainer,
+                              foregroundColor: Theme.of(context)
+                                  .colorScheme
+                                  .onSecondaryContainer,
+                            ),
+                            icon: const Icon(Icons.drive_file_rename_outline),
+                            label: const Text('Editar categoría'),
+                            onPressed: () =>
+                                _edit(category: category, isSubcategory: false),
+                          ),
+                        ),
+                      ),
+                      const Divider(height: 1, indent: 16, endIndent: 16),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                        ),
+                        title: Text(
+                          'Subcategorías',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        subtitle: category.subcategories.isEmpty
+                            ? const Text('Aún no hay subcategorías.')
+                            : null,
+                      ),
+                      for (final subcategory in category.subcategories)
+                        ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.only(
+                            left: 32,
+                            right: 16,
+                          ),
+                          leading: const Icon(Icons.subdirectory_arrow_right),
+                          title: Text(subcategory.name),
+                          trailing: IconButton(
+                            tooltip: 'Editar subcategoría',
+                            icon: const Icon(Icons.edit_outlined),
+                            onPressed: () => _edit(
+                              category: category,
+                              subcategory: subcategory,
+                              isSubcategory: true,
+                            ),
+                          ),
+                        ),
+                      ListTile(
+                        leading: const Icon(Icons.add),
+                        title: const Text('Nueva subcategoría'),
+                        onTap: () =>
+                            _edit(category: category, isSubcategory: true),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     ),
   );
 }

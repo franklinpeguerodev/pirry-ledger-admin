@@ -1,3 +1,5 @@
+import '../../../shared/widgets/refreshable_body.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -8,7 +10,6 @@ import 'package:pirry_ledger_core/features/media/product_image_sync.dart';
 import 'package:pirry_ledger_core/features/media/product_image_thumbnail.dart';
 import 'package:pirry_ledger_admin/features/products/data/product_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
-import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 
 import 'product_categories_screen.dart';
 
@@ -30,14 +31,18 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   List<ProductCategory> _categories = const [];
   String _categoryFilter = '';
 
+  int _categoryLoadVersion = 0;
   Future<void> _loadCategories() async {
+    final requestVersion = ++_categoryLoadVersion;
     try {
       final categories = await ref
           .read(productsRepositoryProvider)
           .listCategories();
-      if (mounted) setState(() => _categories = categories);
+      if (mounted && requestVersion == _categoryLoadVersion) {
+        setState(() => _categories = categories);
+      }
     } catch (_) {
-      // Keep the last catalog available for filtering.
+      // Conserva las últimas categorías válidas si la consulta falla.
     }
   }
 
@@ -73,20 +78,23 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         .showSnackBar(SnackBar(content: Text(mensaje)));
   }
 
+  int _loadVersion = 0;
   Future<void> _load() async {
+    if (!mounted) return;
+    final requestVersion = ++_loadVersion;
     setState(() {
-      _loading = true;
+      _loading = _products.isEmpty;
       _error = null;
     });
     try {
       final list = await ref.read(productsRepositoryProvider).list();
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _products = list;
         _loading = false;
       });
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || requestVersion != _loadVersion) return;
       setState(() {
         _error = switch (e) {
           ApiException(:final statusCode) when statusCode != null =>
@@ -138,10 +146,14 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                 padding: const EdgeInsets.all(12),
                 child: Row(
                   children: [
-                    const CircleAvatar(
-                      backgroundColor: pirryYellow,
-                      foregroundColor: pirryBlack,
-                      child: Icon(Icons.restaurant_menu_rounded),
+                    CircleAvatar(
+                      backgroundColor: Theme.of(context)
+                          .colorScheme
+                          .secondaryContainer,
+                      foregroundColor: Theme.of(context)
+                          .colorScheme
+                          .onSecondaryContainer,
+                      child: const Icon(Icons.restaurant_menu_rounded),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -192,10 +204,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                               TextButton(
                                 onPressed: saving
                                     ? null
-                                    : () => setDialogState(
-                                        () => categories = repository
-                                            .listCategories(),
-                                      ),
+                                    : () => setDialogState(() {
+                                        categories = repository
+                                            .listCategories();
+                                      }),
                                 child: const Text('Reintentar'),
                               ),
                             ],
@@ -311,10 +323,9 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                             : () async {
                                 await _manageCategories();
                                 if (!ctx.mounted) return;
-                                setDialogState(
-                                  () =>
-                                      categories = repository.listCategories(),
-                                );
+                                setDialogState(() {
+                                  categories = repository.listCategories();
+                                });
                               },
                         icon: const Icon(Icons.category_outlined),
                         label: const Text('Gestionar categorías'),
@@ -429,6 +440,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             if (item.id == updated.id) updated else item,
         ];
       });
+      await _load();
     } catch (error) {
       _aviso(
         error is ApiException
@@ -527,6 +539,10 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
 
   String _search = "";
 
+  Future<void> _refresh() async {
+    await Future.wait<void>([_load(), _loadCategories(), _syncImages()]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final query = _search.trim().toLowerCase();
@@ -557,8 +573,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
             child: FilledButton.tonalIcon(
               onPressed: _manageCategories,
               style: FilledButton.styleFrom(
-                backgroundColor: pirryYellow,
-                foregroundColor: pirryBlack,
+                backgroundColor: Theme.of(context)
+                    .colorScheme
+                    .secondaryContainer,
+                foregroundColor: Theme.of(context)
+                    .colorScheme
+                    .onSecondaryContainer,
               ),
               icon: const Icon(Icons.account_tree_outlined, size: 18),
               label: const Text('Categorías'),
@@ -571,101 +591,108 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         icon: const Icon(Icons.add_circle_outline_rounded),
         label: const Text('Nuevo producto'),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : _error != null
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
-                  ),
-                ],
-              ),
-            )
-          : CustomScrollView(
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                  sliver: SliverToBoxAdapter(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            onChanged: (value) =>
-                                setState(() => _search = value),
-                            decoration: const InputDecoration(
-                              labelText: 'Buscar producto',
-                              prefixIcon: Icon(Icons.search),
-                            ),
-                          ),
-                        ),
-                        PopupMenuButton<String>(
-                          tooltip: 'Filtrar por categoría',
-                          initialValue: _categoryFilter,
-                          icon: Icon(
-                            _categoryFilter.isEmpty
-                                ? Icons.filter_list
-                                : Icons.filter_list_alt,
-                          ),
-                          onSelected: (value) =>
-                              setState(() => _categoryFilter = value),
-                          itemBuilder: (_) => [
-                            const PopupMenuItem(
-                              value: '',
-                              child: Text('Todas las categorías'),
-                            ),
-                            const PopupMenuItem(
-                              value: 'unclassified',
-                              child: Text('Sin categoría'),
-                            ),
-                            for (final category in _categories)
-                              PopupMenuItem(
-                                value: category.id,
-                                child: Text(category.name),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
+      body: RefreshableBody(
+        onRefresh: _refresh,
+        child: _loading
+            ? const RefreshPlaceholder(
+                child: Center(child: CircularProgressIndicator()),
+              )
+            : _error != null
+            ? RefreshPlaceholder(
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(_error!),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _load,
+                        child: const Text('Reintentar'),
+                      ),
+                    ],
                   ),
                 ),
-                if (products.isEmpty)
-                  SliverToBoxAdapter(
-                    child: Center(
-                      child: Text(
-                        _products.isEmpty
-                            ? 'Sin productos.'
-                            : 'No se encontraron productos.',
+              )
+            : CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    sliver: SliverToBoxAdapter(
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              onChanged: (value) =>
+                                  setState(() => _search = value),
+                              decoration: const InputDecoration(
+                                labelText: 'Buscar producto',
+                                prefixIcon: Icon(Icons.search),
+                              ),
+                            ),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'Filtrar por categoría',
+                            initialValue: _categoryFilter,
+                            icon: Icon(
+                              _categoryFilter.isEmpty
+                                  ? Icons.filter_list
+                                  : Icons.filter_list_alt,
+                            ),
+                            onSelected: (value) =>
+                                setState(() => _categoryFilter = value),
+                            itemBuilder: (_) => [
+                              const PopupMenuItem(
+                                value: '',
+                                child: Text('Todas las categorías'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'unclassified',
+                                child: Text('Sin categoría'),
+                              ),
+                              for (final category in _categories)
+                                PopupMenuItem(
+                                  value: category.id,
+                                  child: Text(category.name),
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                  if (products.isEmpty)
+                    SliverToBoxAdapter(
+                      child: Center(
+                        child: Text(
+                          _products.isEmpty
+                              ? 'Sin productos.'
+                              : 'No se encontraron productos.',
+                        ),
+                      ),
+                    ),
 
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                  sliver: SliverList.separated(
-                    itemCount: products.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 14),
-                    itemBuilder: (context, index) {
-                      final product = products[index];
-                      return _ProductCard(
-                        key: ValueKey(product.id),
-                        product: product,
-                        onPhoto: () => _imageMenu(product),
-                        onEdit: () => _createOrEdit(existing: product),
-                        onToggle: _updatingAvailability.contains(product.id)
-                            ? null
-                            : () => _toggle(product),
-                      );
-                    },
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+                    sliver: SliverList.separated(
+                      itemCount: products.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 14),
+                      itemBuilder: (context, index) {
+                        final product = products[index];
+                        return _ProductCard(
+                          key: ValueKey(product.id),
+                          product: product,
+                          onPhoto: () => _imageMenu(product),
+                          onEdit: () => _createOrEdit(existing: product),
+                          onToggle: _updatingAvailability.contains(product.id)
+                              ? null
+                              : () => _toggle(product),
+                        );
+                      },
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
+      ),
     );
   }
 }
