@@ -1,3 +1,4 @@
+import 'package:pirry_ledger_admin/features/business_days/presentation/business_days_screen.dart';
 import 'package:pirry_ledger_admin/features/debts/presentation/debts_screen.dart';
 import 'package:pirry_ledger_admin/features/debts/presentation/debt_detail_screen.dart';
 import 'operations/operation_fixtures.dart';
@@ -84,6 +85,7 @@ class ClienteSimulado extends Fake implements ApiClient {
     if (uri.path == '/api/admin/debts/$invoiceId/payments') {
       return {...historyFixture(), 'payments': []};
     }
+    if (uri.path.endsWith('/business-days/current')) return dayFixture();
     for (final kind in ReportKind.values) {
       if (uri.path == '/api/reports/${kind.path}') return fixture(kind);
     }
@@ -122,6 +124,7 @@ void main() {
     ('Permisos', const PermissionsScreen(), '/api/permissions/requests/pending'),
     ('Deudas', const DebtsScreen(), '/api/billing/debts'),
     ('Detalle de deuda', const DebtDetailScreen(id: invoiceId), '/api/billing/debts/$invoiceId'),
+    ('Jornadas sin selección', const BusinessDaysScreen(), '/api/admin/branches'),
     ('Sucursales', const BranchesScreen(), '/api/admin/branches'),
     ('Usuarios', const UsersScreen(), '/api/admin/users'),
     ('Productos', const ProductsScreen(), '/api/billing/products'),
@@ -193,4 +196,22 @@ void main() {
       expect(find.text('Issued'), findsNothing);
     },
   );
+
+  testWidgets('La jornada seleccionada se consulta de nuevo con el gesto', (
+    tester,
+  ) async {
+    final client = ClienteSimulado();
+    await tester.pumpWidget(app(client, const BusinessDaysScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<String>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Centro').last);
+    await tester.pumpAndSettle();
+    await pull(tester);
+    expect(
+      client.count('/api/billing/branches/sucursal/business-days/current'),
+      2,
+    );
+    expect(find.text('Centro'), findsOneWidget);
+  });
 }

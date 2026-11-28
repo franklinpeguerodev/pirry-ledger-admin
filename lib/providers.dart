@@ -1,4 +1,5 @@
 import 'features/debts/data/debts_repository.dart';
+import 'features/business_days/data/business_days_repository.dart';
 import 'features/reports/data/reports_repository.dart';
 import 'features/reports/data/sales_repository.dart';
 
@@ -55,4 +56,7 @@ final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
 
 final debtsRepositoryProvider = Provider<DebtsRepository>((ref) {
   return DebtsRepository(ref.watch(apiClientProvider));
+});
+final businessDaysRepositoryProvider = Provider<BusinessDaysRepository>((ref) {
+  return BusinessDaysRepository(ref.watch(apiClientProvider));
 });

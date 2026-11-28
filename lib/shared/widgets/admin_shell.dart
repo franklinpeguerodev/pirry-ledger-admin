@@ -62,6 +62,13 @@ class AdminShell extends ConsumerWidget {
       detail: Icons.payments_rounded,
     ),
     (
+      path: '/business-days',
+      label: 'Jornadas',
+      icon: Icons.event_outlined,
+      selected: Icons.event_rounded,
+      detail: Icons.lock_clock_rounded,
+    ),
+    (
       path: '/reports',
       label: 'Reportes',
       icon: Icons.bar_chart_outlined,
