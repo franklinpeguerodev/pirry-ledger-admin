@@ -71,7 +71,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/invoices',
             pageBuilder: (context, state) =>
-                adminPage(state, const InvoicesScreen()),
+                adminPage(state, InvoicesScreen(
+                  businessDayId: state.uri.queryParameters['businessDayId'],
+                  branchId: state.uri.queryParameters['branchId'],
+                )),
             routes: [
               GoRoute(
                 path: ':id',
