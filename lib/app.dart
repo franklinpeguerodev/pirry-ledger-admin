@@ -1,3 +1,4 @@
+import 'features/reports/presentation/reports_screen.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
 
 import 'package:flutter/material.dart';
@@ -80,6 +81,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                 ),
               ),
             ],
+          ),
+          GoRoute(
+            path: '/reports',
+            pageBuilder: (context, state) => adminPage(state, const ReportsScreen()),
           ),
           GoRoute(
             path: '/permissions',

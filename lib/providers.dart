@@ -1,3 +1,5 @@
+import 'features/reports/data/reports_repository.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
@@ -25,4 +27,12 @@ final productsRepositoryProvider = Provider<ProductsRepository>((ref) {
 
 final invoicesRepositoryProvider = Provider<InvoicesRepository>((ref) {
   return InvoicesRepository(ref.read(apiClientProvider));
+});
+final reportBranchesProvider = FutureProvider.autoDispose((ref) {
+  ref.watch(authControllerProvider.select((auth) => auth.isAdmin));
+  return ref.watch(branchesRepositoryProvider).list();
+});
+
+final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
+  return ReportsRepository(ref.watch(apiClientProvider));
 });
