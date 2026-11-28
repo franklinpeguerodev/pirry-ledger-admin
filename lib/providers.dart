@@ -1,4 +1,5 @@
 import 'features/reports/data/reports_repository.dart';
+import 'features/reports/data/sales_repository.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -28,6 +29,15 @@ final productsRepositoryProvider = Provider<ProductsRepository>((ref) {
 final invoicesRepositoryProvider = Provider<InvoicesRepository>((ref) {
   return InvoicesRepository(ref.read(apiClientProvider));
 });
+final salesRepositoryProvider = Provider<SalesRepository>((ref) {
+  return SalesRepository(ref.watch(apiClientProvider));
+});
+
+final openSalesProvider = FutureProvider.autoDispose((ref) {
+  ref.watch(authControllerProvider.select((auth) => auth.isAdmin));
+  return ref.watch(salesRepositoryProvider).openSales();
+});
+
 final reportBranchesProvider = FutureProvider.autoDispose((ref) {
   ref.watch(authControllerProvider.select((auth) => auth.isAdmin));
   return ref.watch(branchesRepositoryProvider).list();
