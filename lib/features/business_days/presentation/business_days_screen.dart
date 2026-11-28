@@ -22,9 +22,15 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
   Future<BusinessDay?>? _day;
   bool _saving = false;
   String? _error;
+  List<BlockingInvoice> _blockingInvoices = const [];
+  String? _blockedDayId;
 
-  void _load() => setState(() {
+  void _load({bool keepBlockers = false}) => setState(() {
     _error = null;
+    if (!keepBlockers) {
+      _blockingInvoices = const [];
+      _blockedDayId = null;
+    }
     _day = ref.read(businessDaysRepositoryProvider).current(_branchId!);
   });
 
@@ -55,6 +61,8 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
     setState(() {
       _saving = true;
       _error = null;
+      _blockingInvoices = const [];
+      _blockedDayId = null;
     });
     try {
       final repository = ref.read(businessDaysRepositoryProvider);
@@ -71,6 +79,10 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
       if (mounted) {
         setState(() {
           _error = notificationError(error);
+          if (day.isOpen && error is ClosingBlockedException) {
+            _blockingInvoices = error.invoices;
+            _blockedDayId = day.id;
+          }
         });
       }
     } finally {
@@ -238,6 +250,75 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
                           ),
                         ],
                       ),
+                      if (day.isOpen &&
+                          _blockedDayId == day.id &&
+                          _blockingInvoices.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Facturas que impiden el cierre',
+                                style: Theme.of(context).textTheme.titleLarge,
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'La lista corresponde al último intento. Revisa las facturas y vuelve a intentar el cierre.',
+                              ),
+                              const SizedBox(height: 12),
+                              for (final invoice in _blockingInvoices)
+                                Card(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(16),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        SelectableText(
+                                          'Factura: ${invoice.invoiceId}',
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          'Emisor: ${invoice.issuerName.trim().isEmpty ? invoice.issuerId : invoice.issuerName}',
+                                        ),
+                                        Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: TextButton.icon(
+                                            key: ValueKey(
+                                              'review-${invoice.invoiceId}',
+                                            ),
+                                            onPressed: _saving
+                                                ? null
+                                                : () async {
+                                                    await context.push(
+                                                      Uri(
+                                                        pathSegments: [
+                                                          '',
+                                                          'invoices',
+                                                          invoice.invoiceId,
+                                                        ],
+                                                      ).toString(),
+                                                    );
+                                                    if (mounted) {
+                                                      _load(keepBlockers: true);
+                                                    }
+                                                  },
+                                            icon: const Icon(
+                                              Icons.receipt_long_outlined,
+                                            ),
+                                            label: const Text(
+                                              'Revisar factura',
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
                       if (day.closing != null)
                         Card(
                           child: Padding(
