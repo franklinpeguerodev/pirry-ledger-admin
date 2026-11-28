@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
+import 'package:pirry_ledger_admin/features/business_days/data/business_days_repository.dart';
+import 'package:pirry_ledger_admin/features/business_days/presentation/business_days_screen.dart';
 import 'package:pirry_ledger_admin/features/debts/data/debts_repository.dart';
 import 'package:pirry_ledger_admin/features/debts/presentation/debt_detail_screen.dart';
 import 'package:pirry_ledger_admin/features/invoices/data/invoice_models.dart';
@@ -10,6 +12,31 @@ import 'package:pirry_ledger_admin/features/notifications/notification_providers
 import 'package:pirry_ledger_admin/providers.dart';
 
 import 'operation_fixtures.dart';
+
+class Days extends Fake implements BusinessDaysRepository {
+  bool open = true;
+  bool reopened = false;
+  bool fail = false;
+  int closes = 0;
+  BusinessDay get day =>
+      BusinessDay.fromJson(dayFixture(open: open, reopened: reopened));
+  @override
+  Future<BusinessDay?> current(String branchId) async => day;
+  @override
+  Future<BusinessDay> close(String branchId, String id) async {
+    closes++;
+    if (fail) throw ApiException('Hay facturas inconclusas.', statusCode: 409);
+    open = false;
+    return day;
+  }
+
+  @override
+  Future<BusinessDay> reopen(String branchId, String id) async {
+    open = true;
+    reopened = true;
+    return day;
+  }
+}
 
 class Debts extends Fake implements DebtsRepository {
   int rejected = 0;
@@ -44,8 +71,9 @@ class Debts extends Fake implements DebtsRepository {
   }
 }
 
-Widget app({required Widget child, Debts? debts}) => ProviderScope(
+Widget app({required Widget child, Days? days, Debts? debts}) => ProviderScope(
   overrides: [
+    if (days != null) businessDaysRepositoryProvider.overrideWithValue(days),
     if (debts != null) debtsRepositoryProvider.overrideWithValue(debts),
     reportBranchesProvider.overrideWith(
       (ref) async => [
@@ -66,7 +94,70 @@ Widget app({required Widget child, Debts? debts}) => ProviderScope(
   child: MaterialApp(home: child),
 );
 
+Future<void> selectBranch(WidgetTester tester) async {
+  await tester.tap(find.byType(DropdownButtonFormField<String>));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Centro').last);
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets(
+    'Un cierre rechazado conserva la jornada abierta y permite revisar sus facturas',
+    (tester) async {
+      final days = Days()..fail = true;
+      await tester.pumpWidget(
+        app(days: days, child: const BusinessDaysScreen()),
+      );
+      await tester.pumpAndSettle();
+      await selectBranch(tester);
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Cerrar jornada'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Cerrar jornada'));
+      await tester.pumpAndSettle();
+      expect(days.closes, 0);
+      await tester.tap(find.text('Confirmar'));
+      await tester.pumpAndSettle();
+      expect(days.closes, 1);
+      expect(days.open, true);
+      expect(find.text('Hay facturas inconclusas.'), findsOneWidget);
+      expect(find.text('Jornada abierta'), findsOneWidget);
+      expect(find.text('Ver facturas de la jornada'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Cerrar y reabrir muestran la copia confirmada por el servidor', (
+    tester,
+  ) async {
+    final days = Days();
+    await tester.pumpWidget(app(days: days, child: const BusinessDaysScreen()));
+    await tester.pumpAndSettle();
+    await selectBranch(tester);
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Cerrar jornada'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar jornada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Jornada cerrada'), findsOneWidget);
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Reabrir jornada'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Reabrir jornada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(days.reopened, true);
+    expect(find.text('No se pudo completar la operación.'), findsNothing);
+    expect(find.text('Jornada reabierta'), findsOneWidget);
+    expect(
+      find.text('Copia informativa de jornada reabierta.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'El rechazo de un abono exige motivo y conserva el texto ante un error',
     (tester) async {

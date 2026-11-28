@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
+import '../../notifications/notification_providers.dart';
 import '../../notifications/presentation/notification_format.dart';
 import '../../reports/data/report_result.dart';
 import '../../reports/presentation/report_result_view.dart';
@@ -19,6 +20,7 @@ class BusinessDaysScreen extends ConsumerStatefulWidget {
 class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
   String? _branchId;
   Future<BusinessDay?>? _day;
+  bool _saving = false;
   String? _error;
 
   void _load() => setState(() {
@@ -26,7 +28,58 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
     _day = ref.read(businessDaysRepositoryProvider).current(_branchId!);
   });
 
+  Future<void> _change(BusinessDay day) async {
+    if (_saving) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(day.isOpen ? 'Cerrar jornada' : 'Reabrir jornada'),
+        content: Text(
+          day.isOpen
+              ? 'Se guardará el cierre de la jornada ${day.businessDate}.'
+              : 'Se reabrirá la jornada ${day.businessDate}. Su cierre anterior seguirá visible como copia informativa.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmed != true) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      final repository = ref.read(businessDaysRepositoryProvider);
+      final updated = day.isOpen
+          ? await repository.close(day.branchId, day.id)
+          : await repository.reopen(day.branchId, day.id);
+      if (!mounted) return;
+      setState(() {
+        _day = Future.value(updated);
+      });
+      ref.invalidate(openSalesProvider);
+      ref.invalidate(notificationInboxProvider);
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = notificationError(error);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _refresh() async {
+    if (_saving) return;
     ref.invalidate(reportBranchesProvider);
     if (_branchId != null) _load();
     await Future.wait<void>([
@@ -44,7 +97,7 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
         actions: [
           IconButton(
             tooltip: 'Actualizar jornada',
-            onPressed: _branchId == null ? null : _load,
+            onPressed: _branchId == null || _saving ? null : _load,
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -70,7 +123,9 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
                       child: Text(branch.name),
                     ),
                 ],
-                onChanged: (value) {
+                onChanged: _saving
+                    ? null
+                    : (value) {
                         setState(() => _branchId = value);
                         if (value == null) {
                           setState(() => _day = null);
@@ -140,6 +195,10 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
                           'Cerrada por: ${day.lastClosedByUserId}',
                         ),
                       const SizedBox(height: 16),
+                      if (_saving)
+                        const LinearProgressIndicator(
+                          semanticsLabel: 'Actualizando jornada',
+                        ),
                       if (_error != null)
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 12),
@@ -154,8 +213,16 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
+                          FilledButton(
+                            onPressed: _saving ? null : () => _change(day),
+                            child: Text(
+                              day.isOpen ? 'Cerrar jornada' : 'Reabrir jornada',
+                            ),
+                          ),
                           OutlinedButton(
-                            onPressed: () async {
+                            onPressed: _saving
+                                ? null
+                                : () async {
                                     await context.push(
                                       Uri(
                                         path: '/invoices',
