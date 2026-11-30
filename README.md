@@ -14,13 +14,13 @@ solicitudes de permiso. Consume la API de `pirry-ledger-backend`.
 La URL del backend **no esta hardcodeada**. Se pasa en tiempo de compilacion:
 
 ```powershell
-flutter run --dart-define=API_BASE_URL=https://pirry-ledger-1.onrender.com
+flutter run --dart-define=API_BASE_URL=<URL_DEL_BACKEND>
 ```
 
 Para el backend en Render:
 
 ```powershell
-flutter build apk --release --dart-define=API_BASE_URL=https://pirry-ledger-1.onrender.com
+flutter build apk --release --dart-define=API_BASE_URL=<URL_DEL_BACKEND>
 ```
 
 Para desarrollo local desde el emulador Android, `10.0.2.2` apunta al
@@ -32,7 +32,7 @@ Para desarrollo local desde el emulador Android, `10.0.2.2` apunta al
 flutter analyze
 flutter test
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5243
-flutter build apk --release --dart-define=API_BASE_URL=https://pirry-ledger-1.onrender.com
+flutter build apk --release --dart-define=API_BASE_URL=<URL_DEL_BACKEND>
 ```
 
 Por defecto, el usuario ejecuta las pruebas, compilaciones y sesiones en su
@@ -44,10 +44,9 @@ quién lo ejecutó y qué evidencia sigue pendiente.
 
 La app solo acepta el certificado del backend en Render.
 
-- Hash primario (clave intermedia, Google Trust Services WE1):
-  `kIdp6NNEd8wsugYyyIYFsi1ylMCED3hZbSR8ZFsa/A4=`
-- Hash de respaldo (GTS Root R4):
-  `mEflZT5enoR1FuXLgYYGqnVEoZvmf9c2bVBpiOjYQ0c=`
+- Hash primario (clave intermedia, Google Trust Services WE1) y hash de respaldo
+  (GTS Root R4): se leen en `android/app/src/main/res/xml/network_security_config.xml`.
+  Este README no los repite.
 - Caducidad del pin-set: 2027-01-01.
 
 ### Rotacion
@@ -169,7 +168,7 @@ la integración contra Render y se observó la tarjeta del 23 al 27 de noviembre
 con RD$ 0.00 y las ventas en curso separadas. No se modificaron registros
 del negocio ni se añadieron dependencias, cambios de backend o de core.
 También se compiló con
-`flutter build apk --debug --no-pub --dart-define=API_BASE_URL=https://pirry-ledger-1.onrender.com`
+`flutter build apk --debug --no-pub --dart-define=API_BASE_URL=<URL_DEL_BACKEND>`
 y se instaló el APK actualizado en el Samsung, conservando su sesión.
 Tras colocar Ventas en curso primero, el agente ejecutó
 `flutter test test/shared/widgets/home_weekly_sales_test.dart --no-pub`:
