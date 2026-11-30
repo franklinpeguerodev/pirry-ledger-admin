@@ -53,7 +53,7 @@ secretos: se pasan al compilar (sección 4).
 
 - El backend ni sus reglas de negocio: viven en `pirry-ledger-backend`.
 - La app de caja: está en `pirry-ledger-standard`.
-- El código compartido: vive en `pirry-ledger-core`. Esta app lo consume por ruta.
+- El código compartido vive en `pirry-ledger-core`. La app lo resuelve desde Git.
 - La URL del backend ni ningún valor secreto. Se pasan al compilar (sección 4).
 - Carpetas generadas o locales que Git ignora: `build/`, `.dart_tool/`, `.idea/`,
   `pubspec_overrides.yaml`, `android/local.properties` y las instrucciones locales
@@ -64,9 +64,9 @@ secretos: se pasan al compilar (sección 4).
 - Flutter estable compatible con Dart `^3.13.5`, según `pubspec.yaml`. La versión
   instalada en el equipo de verificación es Flutter 3.47.7 (canal stable).
 - Android SDK, y un teléfono o tablet Android con depuración USB, o un emulador.
-- El repositorio `pirry-ledger-core` clonado en la carpeta hermana
-  `../pirry-ledger-core`. `pubspec.yaml` lo referencia con `path: ../pirry-ledger-core`,
-  así que la carpeta debe tener ese nombre y esa posición.
+- Git y acceso al repositorio `pirry-ledger-core` al resolver las dependencias.
+  `pubspec.yaml` fija la revisión publicada de Core 1.1.0. Para probar cambios
+  locales del Core, se puede usar `pubspec_overrides.yaml` con una dependencia por ruta.
 - Un backend accesible: local (sección 4) o desplegado. La dirección la indica el equipo.
 
 Dependencias principales:
@@ -76,7 +76,7 @@ Dependencias principales:
 | `flutter_riverpod` | `^2.6.1` | Providers de repositorios, sesión y consultas. |
 | `go_router` | `^14.2.0` | Rutas y redirección según la sesión. |
 | `image_picker` | `^1.2.4` | Tomar o elegir la foto de un producto. |
-| `pirry_ledger_core` | `path: ../pirry-ledger-core` | Cliente HTTP, token, errores, fotos y tema compartidos. |
+| `pirry_ledger_core` | Core 1.1.0 (`bc01ea6`) | Cliente HTTP, token, errores, fotos y tema compartidos. |
 | `flutter_lints` (dev) | `^4.0.0` | Reglas del análisis estático. |
 | `flutter_test` (dev) | SDK de Flutter | Pruebas automatizadas. |
 
@@ -243,7 +243,7 @@ de entrada accesibles, sin escribir ni enviar credenciales.
 | `/invoices` y `/invoices/:id` | Facturas y detalle | Barra inferior; desde Jornadas con `businessDayId` y `branchId` |
 | `/debts` y `/debts/:id` | Deudas y detalle | Barra inferior |
 | `/reports` | Reportes | Barra inferior |
-| `/users`, `/products`, `/branches`, `/business-days`, `/permissions` | Usuarios, Productos, Sucursales, Jornadas y Permisos | Menú Más |
+| `/users`, `/products`, `/branches`, `/business-days`, `/permissions`, `/audit` | Usuarios, Productos, Sucursales, Jornadas, Permisos y Auditoría | Menú Más |
 | `/change-password` | Cambio de contraseña | Mi cuenta → Cambiar contraseña |
 | `/notifications` | Notificaciones | Campana del panel |
 | `/blocked` | Pantalla de bloqueo | Ruta registrada; hoy ningún flujo la abre (sección 14) |
@@ -526,6 +526,19 @@ es amplia y las sombras de la tarjeta y de la marca se mantienen reducidas.
 El ajuste a grafito pasó el análisis estático; el agente recompiló, instaló y verificó
 visualmente el degradado tenue en el Samsung SM-G998U.
 
+### 9.10 Auditoría
+
+En **Más → Auditoría**, el Administrador puede consultar los cambios registrados
+en permisos, documentos y usuarios (RF-AUD-01 a RF-AUD-07). Para filtrar, busca
+por nombre o correo al usuario que realizó la acción, selecciona una entidad o
+elige las fechas **Desde** y **Hasta**, y pulsa **Consultar**. Los filtros se pueden
+combinar y el servidor incluye el último día completo en la zona horaria del
+negocio. **Limpiar filtros** vuelve a consultar todo el historial.
+
+Al tocar un registro, el detalle muestra la acción, el usuario que actuó, la
+entidad y sus identificadores, la fecha y hora en UTC y los valores anterior y
+nuevo. El historial es de solo lectura y la lista se consulta de 50 en 50.
+
 ## 10. Actualización por gesto y cambios automáticos
 
 Crear o editar categorías y subcategorías vuelve a consultar el catálogo sin salir de la
@@ -684,11 +697,18 @@ llama `pirry-ledger-core`.
 | Guardar preferencia | `PUT /api/notifications/email-preference` |
 | Cola de envíos | `GET /api/notifications/email-queue` |
 
+**Auditoría**
+
+| Operación | Método y ruta |
+|---|---|
+| Consultar historial administrativo | `GET /api/audit` |
+
 ## 13. Pruebas automatizadas
 
 ```powershell
 flutter test
 flutter test test/features/auth/access_flow_test.dart --no-pub
+flutter test test/features/audit/audit_test.dart test/shared/widgets/admin_more_menu_test.dart --no-pub
 ```
 
 Las pruebas no usan red ni backend: los repositorios y el cliente HTTP se sustituyen
@@ -703,6 +723,7 @@ ficticios. Los nombres de las pruebas están en español.
 | `test/features/operations/` | Jornadas y deudas: contratos, pantallas, bloqueos de cierre (`closing_blockers_test.dart`) y navegación. |
 | `test/features/notifications/` | Repositorio y pantalla de notificaciones y cola de envíos. |
 | `test/features/reports/` | Repositorios de reportes y ventas, y pantalla de reportes. |
+| `test/features/audit/` | Contrato de consulta y acceso, detalle y paginación. |
 | `test/features/products/categories_refresh_test.dart` | Creación y edición de categorías con actualización del catálogo. |
 | `test/features/refresh_sections_test.dart` | Gesto para actualizar por sección. |
 | `test/shared/widgets/` | Menú Más (`admin_more_menu_test.dart`) y ventas semanales en Inicio (`home_weekly_sales_test.dart`). |
