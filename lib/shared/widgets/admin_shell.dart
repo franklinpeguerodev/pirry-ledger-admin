@@ -82,6 +82,13 @@ class AdminShell extends ConsumerWidget {
       selected: Icons.lock_rounded,
       detail: Icons.key_rounded,
     ),
+    (
+      path: '/audit',
+      label: 'Auditoría',
+      icon: Icons.history_outlined,
+      selected: Icons.history_rounded,
+      detail: Icons.manage_search_rounded,
+    ),
   ];
 
   @override
