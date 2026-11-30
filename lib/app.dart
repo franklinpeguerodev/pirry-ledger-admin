@@ -1,3 +1,4 @@
+import 'features/audit/presentation/audit_screen.dart';
 import 'features/debts/presentation/debts_screen.dart';
 import 'features/debts/presentation/debt_detail_screen.dart';
 import 'features/business_days/presentation/business_days_screen.dart';
@@ -113,6 +114,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/reports',
             pageBuilder: (context, state) =>
                 adminPage(state, const ReportsScreen()),
+          ),
+          GoRoute(
+            path: '/audit',
+            pageBuilder: (context, state) => adminPage(state, const AuditScreen()),
           ),
           GoRoute(
             path: '/permissions',

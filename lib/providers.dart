@@ -1,3 +1,4 @@
+import 'features/audit/data/audit_repository.dart';
 import 'features/debts/data/debts_repository.dart';
 import 'features/business_days/data/business_days_repository.dart';
 import 'features/reports/data/reports_repository.dart';
@@ -52,6 +53,10 @@ final reportBranchesProvider = FutureProvider.autoDispose((ref) {
 
 final reportsRepositoryProvider = Provider<ReportsRepository>((ref) {
   return ReportsRepository(ref.watch(apiClientProvider));
+});
+
+final auditRepositoryProvider = Provider<AuditRepository>((ref) {
+  return AuditRepository(ref.watch(apiClientProvider));
 });
 
 final debtsRepositoryProvider = Provider<DebtsRepository>((ref) {

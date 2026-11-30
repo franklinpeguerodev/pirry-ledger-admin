@@ -15,13 +15,14 @@ class AdminMoreMenuItem {
   final IconData icon;
   final IconData detailIcon;
 
-  bool get isTeam => path == '/users' || path == '/permissions';
+  bool get isTeam => const ['/users', '/permissions', '/audit'].contains(path);
   String get description => switch (path) {
     '/users' => 'Equipo, roles y accesos',
     '/products' => 'Categorías, fotos y precios',
     '/branches' => 'Locales y direcciones',
     '/business-days' => 'Cierres y reaperturas',
     '/permissions' => 'Solicitudes y permisos',
+    '/audit' => 'Historial de cambios',
     _ => 'Administrar esta sección',
   };
   Color get accent => switch (path) {
