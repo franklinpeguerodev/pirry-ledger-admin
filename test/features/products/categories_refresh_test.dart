@@ -284,7 +284,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField).last, 'Comida');
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(find.text('Producto de prueba'), findsOneWidget);
       final category = find.byType(DropdownButton<String>).first;

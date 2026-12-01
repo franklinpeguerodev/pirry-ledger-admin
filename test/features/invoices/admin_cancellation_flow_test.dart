@@ -131,7 +131,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(permissions.approved, 1);
       expect(invoices.state, 'Cancelled');
-      await tester.pageBack();
+      await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('Cancelada'), findsOneWidget);
       expect(find.text('Revisar anulación'), findsNothing);

@@ -5,6 +5,7 @@ import 'package:flutter/widget_previews.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
 import 'package:pirry_ledger_admin/features/users/data/user_models.dart';
@@ -291,8 +292,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Usuarios')),
+    return AdminShellPage(
+      title: 'Usuarios',
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createUser,
         icon: const Icon(Icons.person_add_alt_1_rounded),

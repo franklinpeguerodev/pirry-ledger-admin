@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
-import 'admin_theme.dart';
-import 'modal_transition.dart';
+import '../admin_theme.dart';
+import '../modal_transition.dart';
 
 class AdminMoreMenuItem {
   const AdminMoreMenuItem({

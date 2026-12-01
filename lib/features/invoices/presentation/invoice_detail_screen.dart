@@ -16,6 +16,7 @@ import '../../../core/theme/app_tokens.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/hero_metric_card.dart';
 import '../../../core/widgets/status_chip.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 import 'invoice_action_dialog.dart';
 import 'invoice_status.dart';
 import 'payment_record_card.dart';
@@ -180,19 +181,32 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
     final router = GoRouter.maybeOf(context);
     return Theme(
       data: pirryDesignTheme,
-      child: Scaffold(
+      child: AdminShellPage(
+        title: invoice == null
+            ? 'Factura'
+            : 'Factura ${invoice.id.length > 8 ? invoice.id.substring(0, 8) : invoice.id}',
+        leading: IconButton(
+          tooltip: 'Volver',
+          onPressed: () {
+            if (router == null) {
+              Navigator.maybePop(context);
+            } else if (router.canPop()) {
+              router.pop();
+            } else {
+              router.go('/invoices');
+            }
+          },
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar factura',
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
         body: SafeArea(
           child: _InvoiceDetailLayout(
-            id: invoice?.id,
-            onBack: () {
-              if (router == null) {
-                Navigator.maybePop(context);
-              } else if (router.canPop()) {
-                router.pop();
-              } else {
-                router.go('/invoices');
-              }
-            },
             onRefresh: _load,
             child: _buildContent(invoice),
           ),
@@ -277,77 +291,27 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
 }
 
 class _InvoiceDetailLayout extends StatelessWidget {
-  const _InvoiceDetailLayout({
-    required this.id,
-    required this.onBack,
-    required this.onRefresh,
-    required this.child,
-  });
+  const _InvoiceDetailLayout({required this.onRefresh, required this.child});
 
-  final String? id;
-  final VoidCallback onBack;
   final Future<void> Function() onRefresh;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final invoiceId = id;
-    final title = invoiceId == null || invoiceId.isEmpty
-        ? 'Factura'
-        : 'Factura ${invoiceId.length > 8 ? invoiceId.substring(0, 8) : invoiceId}';
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 720),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpace.screen,
-                AppSpace.sm,
-                AppSpace.screen,
-                AppSpace.sm,
-              ),
-              child: Row(
-                spacing: AppSpace.sm,
-                children: [
-                  IconButton.filled(
-                    tooltip: 'Volver',
-                    style: IconButton.styleFrom(
-                      backgroundColor: AppColors.surface,
-                      foregroundColor: AppColors.onSurface,
-                      minimumSize: const Size.square(AppSize.touchTarget),
-                    ),
-                    onPressed: onBack,
-                    icon: const Icon(Icons.arrow_back_rounded),
-                  ),
-                  Expanded(
-                    child: Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: Theme.of(context).textTheme.headlineSmall,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+        child: RefreshableBody(
+          onRefresh: onRefresh,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              AppSpace.md,
+              AppSpace.screen,
+              AppSpace.lg,
             ),
-            Expanded(
-              child: RefreshableBody(
-                onRefresh: onRefresh,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(
-                    AppSpace.screen,
-                    0,
-                    AppSpace.screen,
-                    AppSpace.lg,
-                  ),
-                  child: child,
-                ),
-              ),
-            ),
-          ],
+            child: child,
+          ),
         ),
       ),
     );
@@ -651,8 +615,6 @@ Widget invoiceDetailPreview() => MaterialApp(
   theme: pirryDesignTheme,
   home: Scaffold(
     body: _InvoiceDetailLayout(
-      id: '0a7cdfc2',
-      onBack: () {},
       onRefresh: () async {},
       child: _InvoiceDetailContent(
         invoice: Invoice(

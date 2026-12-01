@@ -4,6 +4,7 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/theme/app_tokens.dart';
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 import '../data/product_models.dart';
 import '../data/products_repository.dart';
 
@@ -152,8 +153,13 @@ class _ProductCategoriesScreenState extends State<ProductCategoriesScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Categorías y subcategorías')),
+  Widget build(BuildContext context) => AdminShellPage(
+    title: 'Categorías y subcategorías',
+    leading: IconButton(
+      tooltip: 'Volver',
+      onPressed: () => Navigator.of(context).maybePop(),
+      icon: const Icon(Icons.arrow_back_rounded),
+    ),
     floatingActionButton: FloatingActionButton.extended(
       onPressed: () => _edit(isSubcategory: false),
       icon: const Icon(Icons.add_circle_outline_rounded),

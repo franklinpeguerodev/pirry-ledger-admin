@@ -5,6 +5,7 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import '../../../providers.dart';
 import '../../../shared/widgets/pagination_controls.dart';
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 import '../../users/data/user_models.dart';
 import '../data/audit_models.dart';
 import '../data/audit_repository.dart';
@@ -100,7 +101,10 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Align(
+  Widget build(BuildContext context) =>
+      AdminShellPage(title: 'Auditoría', body: _buildBody(context));
+
+  Widget _buildBody(BuildContext context) => Align(
     alignment: Alignment.topCenter,
     child: ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 960),
@@ -112,11 +116,6 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(
-              'Auditoría',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 12),
             Card.filled(
               margin: EdgeInsets.zero,
               child: Padding(

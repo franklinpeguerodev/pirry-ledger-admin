@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
 import '../../../shared/widgets/confirmation_dialog.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../notifications/notification_providers.dart';
 import '../../notifications/presentation/notification_format.dart';
@@ -93,17 +94,15 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
   @override
   Widget build(BuildContext context) {
     final branches = ref.watch(reportBranchesProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Jornadas'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar jornada',
-            onPressed: _branchId == null || _saving ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+    return AdminShellPage(
+      title: 'Jornadas',
+      actions: [
+        IconButton(
+          tooltip: 'Actualizar jornada',
+          onPressed: _branchId == null || _saving ? null : _load,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
       body: RefreshableBody(
         onRefresh: _refresh,
         child: ListView(

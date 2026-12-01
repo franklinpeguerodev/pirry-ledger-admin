@@ -728,13 +728,13 @@ ficticios. Los nombres de las pruebas están en español.
 | `test/features/auth/` | Acceso, activación y recuperación (`access_flow_test.dart`); cierre de sesión y redirección (`logout_redirect_test.dart`). |
 | `test/session_restore_test.dart` | Restauración de la sesión al abrir la app. |
 | `test/features/invoices/` | Repositorio de facturas, metadatos, detalle y revisión, diálogo de acciones y anulación desde Permisos. |
-| `test/features/operations/` | Jornadas y deudas: contratos, pantallas, bloqueos de cierre (`closing_blockers_test.dart`) y navegación. |
+| `test/features/operations/` | Jornadas y deudas: contratos, pantallas, bloqueos de cierre (`closing_blockers_test.dart`), filtros al navegar a Facturas y cambio móvil/rail en 839/840 dp. |
 | `test/features/notifications/` | Repositorio y pantalla de notificaciones y cola de envíos. |
 | `test/features/reports/` | Repositorios de reportes y ventas, y pantalla de reportes. |
 | `test/features/audit/` | Contrato de consulta y acceso, detalle y paginación. |
 | `test/features/products/categories_refresh_test.dart` | Creación y edición de categorías con actualización del catálogo. |
 | `test/features/refresh_sections_test.dart` | Gesto para actualizar por sección. |
-| `test/shared/widgets/` | Menú Más (`admin_more_menu_test.dart`) y ventas semanales en Inicio (`home_weekly_sales_test.dart`). |
+| `test/shared/widgets/` | Menú Más (`admin_more_menu_test.dart`), ventas semanales en Inicio (`home_weekly_sales_test.dart`) y navegación del shell (cabecera, campana, targets y texto al 200 %). |
 
 La cobertura de teléfono y tablet vertical y horizontal se describe en cada módulo de
 la sección 9.
@@ -778,3 +778,11 @@ la sección 9.
   ejecutaron pruebas de Flutter ni compilaciones en esta actualización; esas comprobaciones
   siguen el flujo de la sección 5. El cambio no modifica código ni configuración. El
   dominio y los pins siguen en `network_security_config.xml` (sección 14).
+- **1 de diciembre de 2026 (agente).** Se consolidó en `lib/shared/widgets/shell/` la
+  cabecera, la navegación móvil, el rail y Más. Las pantallas envían título y acciones al
+  shell; las rutas, sus parámetros y el navegador `ShellRoute` existente se mantienen.
+  `flutter analyze --no-pub` terminó con `No issues found!`. Pasaron 79 pruebas focalizadas:
+  navegación a Facturas desde Jornadas con sus filtros, detalle y Atrás, ancho de 839/840 dp,
+  texto al 200 %, teclado, campana, perfil/cierre de sesión, Más y pantallas afectadas.
+  Franklin ejecuta las pruebas completas y las verificaciones en dispositivo tras integrar
+  el PR; esa evidencia sigue pendiente.

@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_admin/features/notifications/notification_providers.dart';
-import 'package:pirry_ledger_admin/shared/widgets/admin_shell.dart';
-import 'package:pirry_ledger_admin/shared/widgets/admin_more_menu.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_more_menu.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 
 GoRouter router({String initial = '/home'}) => GoRouter(
@@ -37,7 +37,7 @@ void phone(WidgetTester tester) {
 }
 
 Future<void> openMenu(WidgetTester tester) async {
-  await tester.tap(find.byType(NavigationDestination).last);
+  await tester.tap(find.byTooltip('Más'));
   await tester.pumpAndSettle();
 }
 
