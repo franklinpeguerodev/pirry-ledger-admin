@@ -5,10 +5,11 @@ import 'package:flutter/widget_previews.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:pirry_ledger_core/core/http/api_exception.dart';
-import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
+import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
 import 'package:pirry_ledger_admin/features/users/data/user_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_core/core/http/api_exception.dart';
+import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
 class UsersScreen extends ConsumerStatefulWidget {
   const UsersScreen({super.key});
@@ -110,20 +111,21 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
   }
 
+  Future<List<Branch>> _loadBranchOptions() async {
+    try {
+      return await ref.read(branchesRepositoryProvider).list();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> _createUser() async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     String? branchId;
-    List<BranchOption> branches = [];
-    try {
-      final raw = await ref.read(apiClientProvider).get('/api/admin/branches');
-      branches = (raw as List<dynamic>)
-          .map((e) => BranchOption.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {}
+    final branches = await _loadBranchOptions();
     if (!mounted) return;
-    // Branch import
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -214,13 +216,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   }
 
   Future<void> _assignBranch(ListedUser user) async {
-    List<BranchOption> branches = [];
-    try {
-      final raw = await ref.read(apiClientProvider).get('/api/admin/branches');
-      branches = (raw as List<dynamic>)
-          .map((e) => BranchOption.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {}
+    final branches = await _loadBranchOptions();
     if (!mounted) return;
     String? selected;
     final ok = await showDialog<bool>(
@@ -504,16 +500,4 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class BranchOption {
-  const BranchOption({required this.id, required this.name});
-
-  factory BranchOption.fromJson(Map<String, dynamic> json) => BranchOption(
-    id: json['id'] as String,
-    name: json['name'] as String? ?? '',
-  );
-
-  final String id;
-  final String name;
 }
