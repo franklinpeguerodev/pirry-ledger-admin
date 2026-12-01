@@ -9,6 +9,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
+import '../../core/theme/app_theme.dart';
+import '../../core/theme/app_tokens.dart';
 import 'admin_theme.dart';
 import 'admin_more_menu.dart';
 
@@ -101,6 +103,14 @@ class AdminShell extends ConsumerWidget {
             .length ??
         0;
     final colors = Theme.of(context).colorScheme;
+    final usesDesignNavigation = path == '/home';
+    final designActionStyle = usesDesignNavigation
+        ? IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.onSurface,
+            minimumSize: const Size.square(AppSize.touchTarget),
+          )
+        : null;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final selected = destinations.indexWhere(
       (item) => path == item.path || path.startsWith('${item.path}/'),
@@ -139,6 +149,30 @@ class AdminShell extends ConsumerWidget {
 
     void navigate(int index) => context.go(destinations[index].path);
 
+    Future<void> selectMobileDestination(int index) async {
+      if (index < mobileDestinations.length) {
+        context.go(mobileDestinations[index].path);
+        return;
+      }
+      final selected = await showAdminMoreMenu(
+        context,
+        currentPath: path,
+        items: [
+          for (final item in destinations.where(
+            (item) =>
+                !mobileDestinations.any((primary) => primary.path == item.path),
+          ))
+            AdminMoreMenuItem(
+              path: item.path,
+              title: item.label,
+              icon: item.selected,
+              detailIcon: item.detail,
+            ),
+        ],
+      );
+      if (selected != null && context.mounted) context.go(selected);
+    }
+
     return PopScope(
       canPop: !returnToHome,
       onPopInvokedWithResult: (didPop, result) {
@@ -155,8 +189,8 @@ class AdminShell extends ConsumerWidget {
                   icon: const Icon(Icons.arrow_back_rounded),
                 )
               : null,
-          elevation: 1,
-          scrolledUnderElevation: 1,
+          elevation: usesDesignNavigation ? 0 : 1,
+          scrolledUnderElevation: usesDesignNavigation ? 0 : 1,
           shadowColor: Theme.of(context).colorScheme.shadow
               .withValues(alpha: .14),
           surfaceTintColor: Colors.transparent,
@@ -165,6 +199,7 @@ class AdminShell extends ConsumerWidget {
           title: const AdminBrand(),
           actions: [
             IconButton(
+              style: designActionStyle,
               tooltip: 'Notificaciones, $unread sin leer',
               onPressed: () async {
                 ref.invalidate(notificationInboxProvider);
@@ -178,6 +213,7 @@ class AdminShell extends ConsumerWidget {
               ),
             ),
             IconButton(
+              style: designActionStyle,
               tooltip: 'Mi cuenta',
               icon: const Icon(Icons.account_circle_outlined),
               onPressed: () async {
@@ -248,6 +284,16 @@ class AdminShell extends ConsumerWidget {
         ),
         bottomNavigationBar: wide
             ? null
+            : usesDesignNavigation
+            ? _DesignNavigationBar(
+                items: [
+                  for (final item in mobileDestinations)
+                    (icon: item.icon, label: item.label),
+                  (icon: Icons.grid_view_rounded, label: 'Más'),
+                ],
+                onSelected: selectMobileDestination,
+                selectedIndex: activeMobileIndex,
+              )
             : NavigationBar(
                 backgroundColor: colors.surface,
                 surfaceTintColor: Colors.transparent,
@@ -256,30 +302,7 @@ class AdminShell extends ConsumerWidget {
                   TextStyle(color: colors.onSurface, fontSize: 12),
                 ),
                 selectedIndex: activeMobileIndex,
-                onDestinationSelected: (index) async {
-                  if (index < mobileDestinations.length) {
-                    context.go(mobileDestinations[index].path);
-                    return;
-                  }
-                  final selected = await showAdminMoreMenu(
-                    context,
-                    currentPath: path,
-                    items: [
-                      for (final item in destinations.where(
-                        (item) => !mobileDestinations.any(
-                          (primary) => primary.path == item.path,
-                        ),
-                      ))
-                        AdminMoreMenuItem(
-                          path: item.path,
-                          title: item.label,
-                          icon: item.selected,
-                          detailIcon: item.detail,
-                        ),
-                    ],
-                  );
-                  if (selected != null && context.mounted) context.go(selected);
-                },
+                onDestinationSelected: selectMobileDestination,
                 animationDuration: reduceMotion
                     ? Duration.zero
                     : const Duration(milliseconds: 200),
@@ -311,6 +334,102 @@ class AdminShell extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _DesignNavigationBar extends StatelessWidget {
+  const _DesignNavigationBar({
+    required this.items,
+    required this.onSelected,
+    required this.selectedIndex,
+  });
+
+  final List<({IconData icon, String label})> items;
+  final ValueChanged<int> onSelected;
+  final int selectedIndex;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    minimum: const EdgeInsets.fromLTRB(
+      AppSpace.screen,
+      0,
+      AppSpace.screen,
+      AppSpace.xs,
+    ),
+    child: Material(
+      color: AppColors.surface,
+      shape: const StadiumBorder(),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.xxs),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final showLabel =
+                constraints.maxWidth >=
+                    AppSize.touchTarget * (items.length + 1) &&
+                MediaQuery.textScalerOf(context).scale(AppType.bodySize) <
+                    AppType.bodySize * 1.5;
+            return Row(
+              children: [
+                for (final (index, item) in items.indexed)
+                  Expanded(
+                    flex: index == selectedIndex && showLabel ? 2 : 1,
+                    child: Semantics(
+                      selected: index == selectedIndex,
+                      button: true,
+                      child: Tooltip(
+                        message: item.label,
+                        child: Ink(
+                          decoration: ShapeDecoration(
+                            color: index == selectedIndex
+                                ? AppColors.brandPanel
+                                : AppColors.clear,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: InkWell(
+                            customBorder: const StadiumBorder(),
+                            onTap: () => onSelected(index),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(
+                                minHeight: AppSize.touchTarget,
+                              ),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    item.icon,
+                                    size: AppSize.icon,
+                                    color: index == selectedIndex
+                                        ? AppColors.onSurface
+                                        : AppColors.onSurfaceVariant,
+                                  ),
+                                  if (index == selectedIndex && showLabel) ...[
+                                    const SizedBox(width: AppSpace.xs),
+                                    Flexible(
+                                      child: ExcludeSemantics(
+                                        child: Text(
+                                          item.label,
+                                          style: pirryDesignTheme
+                                              .textTheme
+                                              .titleMedium,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    ),
+  );
 }
 
 enum _AccountAction { password, logout }

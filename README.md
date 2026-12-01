@@ -276,8 +276,10 @@ visibles y el regreso desde Jornadas a Inicio.
 Inicio consulta `/api/reports/business/open-sales` para las jornadas abiertas. El
 apartado Reportes permite elegir cualquiera de los diez reportes del backend.
 
-Inicio muestra primero **Ventas en curso** y debajo **Ventas de esta semana**. La
-tarjeta semanal consulta `/api/reports/business/sales` con `grouping=Week`, desde el
+Inicio destaca **Ventas en curso**. Debajo muestra **Ventas de esta semana** junto a
+los conteos de **Facturas** y **Productos** cuando el ancho y el tamaño del texto lo
+permiten. Los accesos rápidos muestran el icono y el nombre de cada destino.
+La tarjeta semanal consulta `/api/reports/business/sales` con `grouping=Week`, desde el
 lunes hasta la fecha actual en horario dominicano (UTC-4). Muestra el importe global
 del servidor, las fechas consultadas y la indicación **Jornadas cerradas · todas las
 sucursales**. Las jornadas abiertas siguen en **Ventas en curso**, en una tarjeta
