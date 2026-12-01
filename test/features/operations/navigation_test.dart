@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pirry_ledger_admin/core/widgets/status_chip.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_shell.dart';
 import 'package:pirry_ledger_admin/features/invoices/data/invoice_models.dart';
 import 'package:pirry_ledger_admin/features/invoices/data/invoices_repository.dart';
@@ -43,9 +44,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Paid'), findsOneWidget);
-    expect(find.text('InDebt'), findsNothing);
-    expect(find.text('PendingVerification'), findsNothing);
+    expect(find.byType(StatusChip), findsOneWidget);
+    expect(find.widgetWithText(StatusChip, 'Pagada'), findsOneWidget);
   });
 
   testWidgets(
@@ -84,14 +84,10 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(
-        tester
-            .widget<NavigationBar>(find.byType(NavigationBar))
-            .destinations
-            .length,
-        5,
-      );
-      await tester.tap(find.byIcon(Icons.apps_outlined));
+      for (final label in ['Inicio', 'Facturas', 'Deudas', 'Reportes', 'Más']) {
+        expect(find.byTooltip(label), findsOneWidget);
+      }
+      await tester.tap(find.byTooltip('Más'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Jornadas'));
       await tester.pumpAndSettle();

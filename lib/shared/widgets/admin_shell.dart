@@ -103,7 +103,8 @@ class AdminShell extends ConsumerWidget {
             .length ??
         0;
     final colors = Theme.of(context).colorScheme;
-    final usesDesignNavigation = path == '/home';
+    final usesDesignNavigation =
+        path == '/home' || path == '/invoices' || path.startsWith('/invoices/');
     final designActionStyle = usesDesignNavigation
         ? IconButton.styleFrom(
             backgroundColor: AppColors.surface,

@@ -70,4 +70,25 @@ class ReportsRepository {
   final ApiClient _client;
   Future<Map<String, dynamic>> fetch(ReportQuery query) async =>
       await _client.get(query.uri.toString()) as Map<String, dynamic>;
+
+  Future<({num outstanding, int count})> pendingDebtSummary({
+    required DateTime from,
+    required DateTime to,
+    String? branchId,
+  }) async {
+    final result = await fetch(
+      ReportQuery(
+        kind: ReportKind.pendingDebts,
+        from: from,
+        to: to,
+        branchIds: [if (branchId != null) branchId],
+        limit: 1,
+      ),
+    );
+    final page = result['page'] as Map<String, dynamic>;
+    return (
+      outstanding: page['outstanding'] as num,
+      count: page['totalCount'] as int,
+    );
+  }
 }

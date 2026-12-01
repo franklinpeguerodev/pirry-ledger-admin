@@ -345,6 +345,12 @@ con análisis sin incidencias, en la integración de reportes descrita arriba.
 
 ### 9.2 Facturas
 
+El listado se puede filtrar por estado con una fila de opciones desplazable.
+**Deuda pendiente del mes** usa el importe y el conteo del reporte de deudas
+pendientes del servidor, para jornadas cerradas dentro del período que indica
+la tarjeta. El filtro de estado cambia solo el listado. La vista de una jornada
+concreta muestra sus facturas sin el resumen mensual.
+
 El detalle de factura conserva y presenta el nombre e identificador del emisor y la
 jornada asociada. Las respuestas antiguas con esos campos ausentes se muestran con
 una indicación de dato no disponible o de jornada sin asociar.

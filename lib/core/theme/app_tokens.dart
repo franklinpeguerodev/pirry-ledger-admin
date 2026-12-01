@@ -8,6 +8,7 @@ abstract final class AppColors {
   static const primary = Color(0xFFE5333F);
   static const primaryContainer = Color(0xFF3A1217);
   static const brandPanel = Color(0xFFC32132);
+  static const brandPanelInset = Color(0xFFC13646);
   static const brandPanelControl = Color(0xFFD34453);
   static const onSurface = Color(0xFFF2F2F4);
   static const onSurfaceVariant = Color(0xFF9A9AA3);
