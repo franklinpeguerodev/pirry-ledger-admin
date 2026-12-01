@@ -117,6 +117,12 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Cerrar jornada'));
       await tester.pumpAndSettle();
       expect(days.closes, 0);
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(days.closes, 0);
+      expect(find.text('Jornada abierta'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Cerrar jornada'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Confirmar'));
       await tester.pumpAndSettle();
       expect(days.closes, 1);
@@ -137,6 +143,12 @@ void main() {
     await tester.ensureVisible(
       find.widgetWithText(FilledButton, 'Cerrar jornada'),
     );
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar jornada'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(days.closes, 0);
+    expect(find.text('Jornada abierta'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Cerrar jornada'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirmar'));

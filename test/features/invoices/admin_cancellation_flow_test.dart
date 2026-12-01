@@ -130,6 +130,7 @@ void main() {
       await tester.tap(find.text('Aprobar y anular'));
       await tester.pumpAndSettle();
       expect(permissions.approved, 1);
+      expect(invoices.state, 'Cancelled');
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('Cancelada'), findsOneWidget);

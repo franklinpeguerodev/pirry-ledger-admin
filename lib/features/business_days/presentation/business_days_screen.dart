@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
+import '../../../shared/widgets/confirmation_dialog.dart';
 import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../notifications/notification_providers.dart';
 import '../../notifications/presentation/notification_format.dart';
@@ -37,26 +38,14 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
 
   Future<void> _change(BusinessDay day) async {
     if (_saving) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(day.isOpen ? 'Cerrar jornada' : 'Reabrir jornada'),
-        content: Text(
-          day.isOpen
-              ? 'Se guardará el cierre de la jornada ${day.businessDate}.'
-              : 'Se reabrirá la jornada ${day.businessDate}. Su cierre anterior seguirá visible como copia informativa.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
+      title: day.isOpen ? 'Cerrar jornada' : 'Reabrir jornada',
+      content: day.isOpen
+          ? 'Se guardará el cierre de la jornada ${day.businessDate}.'
+          : 'Se reabrirá la jornada ${day.businessDate}. Su cierre anterior seguirá visible como copia informativa.',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
     );
     if (!mounted || confirmed != true) return;
     setState(() {

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
 
 import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
 import 'package:pirry_ledger_admin/features/users/data/user_models.dart';
@@ -261,24 +262,12 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   }
 
   Future<void> _forceReset(ListedUser user) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showConfirmationDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Forzar restablecimiento'),
-        content: Text(
-          'Forzar restablecimiento de contrasena para ${user.name}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
+      title: 'Forzar restablecimiento',
+      content: 'Forzar restablecimiento de contrasena para ${user.name}?',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
     );
     if (confirm != true) return;
     try {
