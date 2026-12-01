@@ -113,6 +113,54 @@ void main() {
     },
   );
 
+  testWidgets('La marca de Pirry abre el menú de navegación', (tester) async {
+    phone(tester);
+    final navigation = router();
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    final menuButton = find.byTooltip('Abrir menú de navegación');
+    expect(menuButton, findsOneWidget);
+    expect(
+      find.descendant(of: menuButton, matching: find.byType(AdminBrandMark)),
+      findsOneWidget,
+    );
+
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminMoreMenu), findsOneWidget);
+
+    final usersOption = find.byKey(const ValueKey('more-option-/users'));
+    await tester.ensureVisible(usersOption);
+    await tester.tap(usersOption);
+    await tester.pumpAndSettle();
+    expect(find.text('Contenido de Usuarios'), findsOneWidget);
+    expect(navigation.routeInformationProvider.value.uri.path, '/users');
+  });
+
+  testWidgets('La barra superior de tablet muestra la marca de Pirry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final navigation = router(initial: '/debts');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AdminBrandMark),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(NavigationRail), findsOneWidget);
+  });
+
   testWidgets('Volver conserva la operación anterior cuando existe historial', (
     tester,
   ) async {
