@@ -8,6 +8,7 @@ class AppFilterChip extends StatelessWidget {
     required this.selected,
     required this.onSelected,
     this.selectedForegroundColor = AppColors.primary,
+    this.selectedBackgroundColor = AppColors.primaryContainer,
     super.key,
   });
 
@@ -15,6 +16,7 @@ class AppFilterChip extends StatelessWidget {
   final bool selected;
   final ValueChanged<bool>? onSelected;
   final Color selectedForegroundColor;
+  final Color selectedBackgroundColor;
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
@@ -22,7 +24,7 @@ class AppFilterChip extends StatelessWidget {
     selected: selected,
     onSelected: onSelected,
     backgroundColor: AppColors.surfaceHigh,
-    selectedColor: AppColors.primaryContainer,
+    selectedColor: selectedBackgroundColor,
     checkmarkColor: selectedForegroundColor,
     showCheckmark: true,
     labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
