@@ -7,6 +7,7 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
 import '../../../providers.dart';
 import '../../../shared/widgets/sales_card.dart';
+import '../../branches/presentation/branch_selector.dart';
 import '../../invoices/data/invoice_models.dart';
 
 class DebtsScreen extends ConsumerStatefulWidget {
@@ -59,32 +60,15 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            branches.when(
-              data: (items) => DropdownButtonFormField<String>(
-                initialValue: _branchId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Sucursal'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Todas las sucursales'),
-                  ),
-                  for (final branch in items.where((branch) => !branch.isAll))
-                    DropdownMenuItem(
-                      value: branch.id,
-                      child: Text(branch.name),
-                    ),
-                ],
-                onChanged: (value) => setState(() {
-                  _branchId = value;
-                  _debts = _fetch();
-                }),
-              ),
-              loading: () => const LinearProgressIndicator(),
-              error: (error, stack) => TextButton(
-                onPressed: () => ref.invalidate(reportBranchesProvider),
-                child: const Text('Reintentar carga de sucursales'),
-              ),
+            BranchSelector(
+              branches: branches,
+              branchId: _branchId,
+              emptyOptionLabel: 'Todas las sucursales',
+              onChanged: (value) => setState(() {
+                _branchId = value;
+                _debts = _fetch();
+              }),
+              onRetry: () => ref.invalidate(reportBranchesProvider),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
