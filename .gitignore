@@ -53,3 +53,6 @@ pubspec_overrides.yaml
 # Repo-local assistant instructions and skills
 /AGENTS.md
 /.agents/skills/
+/.github/skills/
+/.opencode/skills
+/.claude/skills
