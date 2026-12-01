@@ -8,6 +8,7 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permission_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
 
 class PermissionsScreen extends ConsumerStatefulWidget {
   const PermissionsScreen({super.key, this.invoiceId});
@@ -72,24 +73,12 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     setState(() => _resolving = true);
     try {
       if (request.cancellationInvoiceId != null) {
-        final confirmed = await showDialog<bool>(
+        final confirmed = await showConfirmationDialog(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Aprobar anulación'),
-            content: Text(
-              'Se anulará la factura ${request.cancellationInvoiceId}.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Volver'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Aprobar y anular'),
-              ),
-            ],
-          ),
+          title: 'Aprobar anulación',
+          content: 'Se anulará la factura ${request.cancellationInvoiceId}.',
+          cancelText: 'Volver',
+          confirmText: 'Aprobar y anular',
         );
         if (!mounted || confirmed != true) return;
       }
