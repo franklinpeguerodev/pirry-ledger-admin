@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/sales_card.dart';
+import '../../../core/theme/app_formatters.dart';
 import '../data/report_result.dart';
 
 class ReportResultView extends StatelessWidget {
@@ -61,9 +61,7 @@ class ReportFigures extends StatelessWidget {
   final List<ReportValue> values;
 
   String _format(ReportValue item) => switch (item.format) {
-    ReportValueFormat.money => formatReportMoney(
-      (item.value as num).toDouble(),
-    ),
+    ReportValueFormat.money => formatMoney(item.value as num),
     ReportValueFormat.percent => '${(item.value as num).toStringAsFixed(2)} %',
     ReportValueFormat.boolean => item.value == true ? 'Sí' : 'No',
     ReportValueFormat.date =>

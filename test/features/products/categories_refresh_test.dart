@@ -12,6 +12,7 @@ import 'package:pirry_ledger_admin/providers.dart';
 
 class CatalogoSimulado extends Fake implements ProductsRepository {
   List<ProductCategory> categories = [];
+  List<Product> products = [];
   int reads = 0;
   bool failSave = false;
   bool failRead = false;
@@ -57,7 +58,7 @@ class CatalogoSimulado extends Fake implements ProductsRepository {
   }
 
   @override
-  Future<List<Product>> list() async => [];
+  Future<List<Product>> list() async => List.of(products);
 }
 
 Future<void> pull(WidgetTester tester) async {
@@ -69,6 +70,31 @@ Widget categoryApp(CatalogoSimulado repository) =>
     MaterialApp(home: ProductCategoriesScreen(repository: repository));
 
 void main() {
+  testWidgets(
+    'La tarjeta de producto muestra el precio con separador de miles',
+    (tester) async {
+      final repository = CatalogoSimulado()
+        ..products = [
+          const Product(
+            id: 'producto',
+            name: 'Combo familiar',
+            price: 1500,
+            isActive: true,
+          ),
+        ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [productsRepositoryProvider.overrideWithValue(repository)],
+          child: const MaterialApp(home: ProductsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Combo familiar'), findsOneWidget);
+      expect(find.text(r'RD$ 1,500.00'), findsOneWidget);
+    },
+  );
+
   for (final size in [
     const Size(390, 844),
     const Size(800, 1280),
