@@ -6,7 +6,10 @@ import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
 import '../../../providers.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/status_chip.dart';
 import '../../../core/theme/app_formatters.dart';
+import '../../../core/theme/app_tokens.dart';
 import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../invoices/data/invoice_models.dart';
 
@@ -72,6 +75,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _status,
               decoration: const InputDecoration(labelText: 'Estado de deuda'),
               items: const [
@@ -115,7 +119,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                     .toList();
                 if (items.isEmpty) {
                   return const Padding(
-                    padding: EdgeInsets.all(24),
+                    padding: EdgeInsets.all(AppSpace.lg),
                     child: Text('Sin deudas para estos filtros.'),
                   );
                 }
@@ -126,18 +130,58 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                 return Column(
                   children: [
                     for (final debt in items)
-                      Card(
-                        child: ListTile(
-                          title: Text(debt.debtorName ?? 'Deuda'),
-                          subtitle: Text(
-                            '${names[debt.branchId] ?? 'Sucursal'} · ${debt.isSettled ? 'Saldada' : 'Pendiente'}'
-                            '${debt.hasPendingTransfer ? ' · Transferencia pendiente' : ''}',
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                        child: AppCard(
+                          padding: const EdgeInsets.all(AppSpace.md),
+                          child: InkWell(
+                            borderRadius: const BorderRadius.all(
+                              Radius.circular(AppRadius.md),
+                            ),
+                            onTap: () async {
+                              await context.push('/debts/${debt.invoiceId}');
+                              if (mounted) _reload();
+                            },
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  debt.debtorName ?? 'Deuda',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .titleMedium,
+                                ),
+                                const SizedBox(height: AppSpace.xs),
+                                Text(
+                                  formatMoney(debt.outstandingAmount),
+                                  style: Theme.of(context).textTheme.titleSmall
+                                      ?.copyWith(fontWeight: FontWeight.w700),
+                                ),
+                                const SizedBox(height: AppSpace.sm),
+                                Wrap(
+                                  spacing: AppSpace.xs,
+                                  runSpacing: AppSpace.xs,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(names[debt.branchId] ?? 'Sucursal'),
+                                    StatusChip(
+                                      label: debt.isSettled
+                                          ? 'Saldada'
+                                          : 'Pendiente',
+                                      tone: debt.isSettled
+                                          ? AppStatusTone.success
+                                          : AppStatusTone.warning,
+                                    ),
+                                    if (debt.hasPendingTransfer)
+                                      const StatusChip(
+                                        label: 'Transferencia pendiente',
+                                        tone: AppStatusTone.info,
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          trailing: Text(formatMoney(debt.outstandingAmount)),
-                          onTap: () async {
-                            await context.push('/debts/${debt.invoiceId}');
-                            if (mounted) _reload();
-                          },
                         ),
                       ),
                   ],

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
+import '../../../core/widgets/app_card.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/refreshable_body.dart';
 import '../data/product_models.dart';
 import '../data/products_repository.dart';
-import '../../../shared/widgets/refreshable_body.dart';
 
 class ProductCategoriesScreen extends StatefulWidget {
   const ProductCategoriesScreen({super.key, required this.repository});
@@ -199,74 +201,69 @@ class _ProductCategoriesScreenState extends State<ProductCategoriesScreen> {
                   semanticsLabel: 'Actualizando categorías',
                 ),
               for (final category in categories)
-                Card(
-                  key: ValueKey(category.id),
-                  margin: const EdgeInsets.only(bottom: 14),
-                  clipBehavior: Clip.antiAlias,
-                  child: ExpansionTile(
-                    key: PageStorageKey(category.id),
-                    leading: const Icon(Icons.account_tree_outlined),
-                    title: Text(category.name),
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: FilledButton.tonalIcon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .secondaryContainer,
-                              foregroundColor: Theme.of(context)
-                                  .colorScheme
-                                  .onSecondaryContainer,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.md),
+                  child: AppCard(
+                    key: ValueKey(category.id),
+                    padding: EdgeInsets.zero,
+                    child: ExpansionTile(
+                      key: PageStorageKey(category.id),
+                      leading: const Icon(Icons.account_tree_outlined),
+                      title: Text(category.name),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: FilledButton.tonalIcon(
+                              icon: const Icon(Icons.drive_file_rename_outline),
+                              label: const Text('Editar categoría'),
+                              onPressed: () => _edit(
+                                category: category,
+                                isSubcategory: false,
+                              ),
                             ),
-                            icon: const Icon(Icons.drive_file_rename_outline),
-                            label: const Text('Editar categoría'),
-                            onPressed: () =>
-                                _edit(category: category, isSubcategory: false),
                           ),
                         ),
-                      ),
-                      const Divider(height: 1, indent: 16, endIndent: 16),
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 24,
-                        ),
-                        title: Text(
-                          'Subcategorías',
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        subtitle: category.subcategories.isEmpty
-                            ? const Text('Aún no hay subcategorías.')
-                            : null,
-                      ),
-                      for (final subcategory in category.subcategories)
                         ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.only(
-                            left: 32,
-                            right: 16,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 24,
                           ),
-                          leading: const Icon(Icons.subdirectory_arrow_right),
-                          title: Text(subcategory.name),
-                          trailing: IconButton(
-                            tooltip: 'Editar subcategoría',
-                            icon: const Icon(Icons.edit_outlined),
-                            onPressed: () => _edit(
-                              category: category,
-                              subcategory: subcategory,
-                              isSubcategory: true,
+                          title: Text(
+                            'Subcategorías',
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                          subtitle: category.subcategories.isEmpty
+                              ? const Text('Aún no hay subcategorías.')
+                              : null,
+                        ),
+                        for (final subcategory in category.subcategories)
+                          ListTile(
+                            dense: true,
+                            contentPadding: const EdgeInsets.only(
+                              left: 32,
+                              right: 16,
+                            ),
+                            leading: const Icon(Icons.subdirectory_arrow_right),
+                            title: Text(subcategory.name),
+                            trailing: IconButton(
+                              tooltip: 'Editar subcategoría',
+                              icon: const Icon(Icons.edit_outlined),
+                              onPressed: () => _edit(
+                                category: category,
+                                subcategory: subcategory,
+                                isSubcategory: true,
+                              ),
                             ),
                           ),
+                        ListTile(
+                          leading: const Icon(Icons.add),
+                          title: const Text('Nueva subcategoría'),
+                          onTap: () =>
+                              _edit(category: category, isSubcategory: true),
                         ),
-                      ListTile(
-                        leading: const Icon(Icons.add),
-                        title: const Text('Nueva subcategoría'),
-                        onTap: () =>
-                            _edit(category: category, isSubcategory: true),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
             ],

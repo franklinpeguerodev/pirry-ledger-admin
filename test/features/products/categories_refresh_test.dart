@@ -9,6 +9,7 @@ import 'package:pirry_ledger_admin/features/products/data/products_repository.da
 import 'package:pirry_ledger_admin/features/products/presentation/product_categories_screen.dart';
 import 'package:pirry_ledger_admin/features/products/presentation/products_screen.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
 
 class CatalogoSimulado extends Fake implements ProductsRepository {
   List<ProductCategory> categories = [];
@@ -121,6 +122,46 @@ void main() {
       expect(find.text('Hamburguesas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final size in [
+    const Size(360, 800),
+    const Size(800, 1280),
+    const Size(1280, 800),
+  ]) {
+    testWidgets(
+      'La tarjeta de categoría y su acción caben con texto grande en $size',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = CatalogoSimulado()
+          ..categories = [
+            const ProductCategory(
+              id: 'categoria',
+              name: 'Categoría de bebidas y acompañamientos especiales',
+              subcategories: [],
+            ),
+          ];
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: categoryApp(repository),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppCard), findsOneWidget);
+        expect(
+          find.text('Categoría de bebidas y acompañamientos especiales'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('Nueva categoría'));
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(

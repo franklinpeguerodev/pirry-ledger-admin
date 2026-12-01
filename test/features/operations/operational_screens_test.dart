@@ -7,9 +7,12 @@ import 'package:pirry_ledger_admin/features/business_days/data/business_days_rep
 import 'package:pirry_ledger_admin/features/business_days/presentation/business_days_screen.dart';
 import 'package:pirry_ledger_admin/features/debts/data/debts_repository.dart';
 import 'package:pirry_ledger_admin/features/debts/presentation/debt_detail_screen.dart';
+import 'package:pirry_ledger_admin/features/debts/presentation/debts_screen.dart';
 import 'package:pirry_ledger_admin/features/invoices/data/invoice_models.dart';
 import 'package:pirry_ledger_admin/features/notifications/notification_providers.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
+import 'package:pirry_ledger_admin/core/widgets/status_chip.dart';
 
 import 'operation_fixtures.dart';
 
@@ -44,6 +47,17 @@ class Debts extends Fake implements DebtsRepository {
   bool fail = false;
   bool pending = true;
   @override
+  Future<List<DebtSummary>> list({String? branchId}) async => [
+    DebtSummary.fromJson({
+      ...debtFixture(),
+      'branchId': branchId ?? 'sucursal',
+      'debtorName': 'Cliente de prueba',
+      'outstandingAmount': pending ? 100 : 0,
+      'isSettled': !pending,
+    }),
+  ];
+
+  @override
   Future<DebtSummary> get(String id) async => DebtSummary.fromJson({
     ...debtFixture(),
     'outstandingAmount': pending ? 100 : 50,
@@ -71,7 +85,12 @@ class Debts extends Fake implements DebtsRepository {
   }
 }
 
-Widget app({required Widget child, Days? days, Debts? debts}) => ProviderScope(
+Widget app({
+  required Widget child,
+  Days? days,
+  Debts? debts,
+  double textScale = 1,
+}) => ProviderScope(
   overrides: [
     if (days != null) businessDaysRepositoryProvider.overrideWithValue(days),
     if (debts != null) debtsRepositoryProvider.overrideWithValue(debts),
@@ -91,7 +110,14 @@ Widget app({required Widget child, Days? days, Debts? debts}) => ProviderScope(
       (ref) async => throw StateError('Sin consulta en esta prueba'),
     ),
   ],
-  child: MaterialApp(home: child),
+  child: MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(textScale)),
+      child: child!,
+    ),
+    home: child,
+  ),
 );
 
 Future<void> selectBranch(WidgetTester tester) async {
@@ -102,6 +128,44 @@ Future<void> selectBranch(WidgetTester tester) async {
 }
 
 void main() {
+  for (final size in [
+    const Size(360, 800),
+    const Size(800, 1280),
+    const Size(1280, 800),
+  ]) {
+    testWidgets('La lista de deudas conserva datos y acciones en $size', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(
+        app(child: const DebtsScreen(), debts: Debts(), textScale: 2),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Cliente de prueba'), findsOneWidget);
+      expect(find.text('RD\$ 100.00'), findsOneWidget);
+      expect(find.text('Pendiente'), findsOneWidget);
+      expect(find.text('Transferencia pendiente'), findsOneWidget);
+      expect(find.byType(AppCard), findsOneWidget);
+      expect(find.byType(StatusChip), findsNWidgets(2));
+      expect(
+        tester
+            .widget<InkWell>(
+              find.descendant(
+                of: find.byType(AppCard),
+                matching: find.byType(InkWell),
+              ),
+            )
+            .onTap,
+        isNotNull,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets(
     'Un cierre rechazado conserva la jornada abierta y permite revisar sus facturas',
     (tester) async {
