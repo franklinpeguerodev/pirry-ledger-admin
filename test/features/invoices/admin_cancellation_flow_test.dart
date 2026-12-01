@@ -104,14 +104,18 @@ void main() {
       addTearDown(navigation.dispose);
       await tester.pumpWidget(app(navigation, invoices, permissions));
       await tester.pumpAndSettle();
-      expect(find.text('Emisor: Ana'), findsOneWidget);
-      expect(find.text('Jornada asociada: jornada'), findsOneWidget);
+      expect(find.text('Emisor'), findsOneWidget);
+      expect(find.text('Ana'), findsOneWidget);
+      expect(find.text('Jornada asociada'), findsOneWidget);
+      expect(find.text('jornada'), findsOneWidget);
       expect(find.text('Anular'), findsNothing);
       await tester.ensureVisible(find.text('Revisar anulación'));
       await tester.tap(find.text('Revisar anulación'));
       await tester.pumpAndSettle();
       expect(
-        tester.widget<PermissionsScreen>(find.byType(PermissionsScreen)).invoiceId,
+        tester
+            .widget<PermissionsScreen>(find.byType(PermissionsScreen))
+            .invoiceId,
         invoiceId,
       );
       expect(find.textContaining(otherInvoice), findsNothing);
@@ -128,7 +132,7 @@ void main() {
       expect(permissions.approved, 1);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('Cancelada'), findsOneWidget);
       expect(find.text('Revisar anulación'), findsNothing);
     },
   );

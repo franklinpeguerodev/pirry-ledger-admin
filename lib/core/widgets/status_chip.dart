@@ -5,10 +5,16 @@ import '../theme/app_tokens.dart';
 enum AppStatusTone { success, warning, danger, info }
 
 class StatusChip extends StatelessWidget {
-  const StatusChip({required this.label, required this.tone, super.key});
+  const StatusChip({
+    required this.label,
+    required this.tone,
+    this.icon,
+    super.key,
+  });
 
   final String label;
   final AppStatusTone tone;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -19,20 +25,42 @@ class StatusChip extends StatelessWidget {
       AppStatusTone.info => AppColors.info,
     };
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AppColors.surfaceHigh,
-        borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+      decoration: BoxDecoration(
+        color: icon == null
+            ? AppColors.surfaceHigh
+            : Color.alphaBlend(
+                foreground.withValues(alpha: .16),
+                AppColors.background,
+              ),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpace.sm,
           vertical: AppSpace.xxs,
         ),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.bodySmall
-              ?.copyWith(color: foreground),
-        ),
+        child: icon == null
+            ? Text(
+                label,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: foreground),
+              )
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: AppSpace.xs,
+                children: [
+                  Icon(icon, size: AppSize.icon, color: foreground),
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: foreground,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

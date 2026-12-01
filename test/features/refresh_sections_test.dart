@@ -231,8 +231,8 @@ void main() {
         {...invoiceFixture(), 'state': 'Issued'},
       ]);
       await tester.pumpAndSettle();
-      expect(find.text('Paid'), findsOneWidget);
-      expect(find.text('Issued'), findsNothing);
+      expect(find.text('Pagada'), findsOneWidget);
+      expect(find.text('Pendiente'), findsNothing);
     },
   );
 }

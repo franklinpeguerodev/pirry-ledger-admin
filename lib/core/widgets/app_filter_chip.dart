@@ -15,13 +15,14 @@ class AppFilterChip extends StatelessWidget {
   final ValueChanged<bool>? onSelected;
 
   @override
-  Widget build(BuildContext context) => FilterChip(
+  Widget build(BuildContext context) => ChoiceChip(
     label: Text(label),
     selected: selected,
     onSelected: onSelected,
     backgroundColor: AppColors.surfaceHigh,
     selectedColor: AppColors.primaryContainer,
     checkmarkColor: AppColors.primary,
+    showCheckmark: true,
     labelStyle: Theme.of(context).textTheme.labelMedium
         ?.copyWith(color: selected ? AppColors.primary : AppColors.onSurface),
     shape: const StadiumBorder(),
