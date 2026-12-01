@@ -6,7 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
 import '../../../providers.dart';
-import '../../../shared/widgets/sales_card.dart';
+import '../../../core/theme/app_formatters.dart';
 import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../invoices/data/invoice_models.dart';
 
@@ -133,9 +133,7 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                             '${names[debt.branchId] ?? 'Sucursal'} · ${debt.isSettled ? 'Saldada' : 'Pendiente'}'
                             '${debt.hasPendingTransfer ? ' · Transferencia pendiente' : ''}',
                           ),
-                          trailing: Text(
-                            formatReportMoney(debt.outstandingAmount),
-                          ),
+                          trailing: Text(formatMoney(debt.outstandingAmount)),
                           onTap: () async {
                             await context.push('/debts/${debt.invoiceId}');
                             if (mounted) _reload();

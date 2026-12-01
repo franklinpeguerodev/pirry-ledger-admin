@@ -1,3 +1,4 @@
+import '../../../core/theme/app_formatters.dart';
 import '../../../shared/widgets/refreshable_body.dart';
 
 import 'package:flutter/material.dart';
@@ -758,7 +759,7 @@ class _ProductCard extends StatelessWidget {
                         Text(description, style: theme.textTheme.bodyMedium),
                       const SizedBox(height: 4),
                       Text(
-                        'RD\$ ${product.price.toStringAsFixed(2)}',
+                        formatMoney(product.price),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: colors.primary,
                           fontFeatures: const [FontFeature.tabularFigures()],
