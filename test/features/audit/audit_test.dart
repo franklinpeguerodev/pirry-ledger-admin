@@ -15,6 +15,7 @@ const _entityId = '22222222-2222-4222-8222-222222222222';
 class _AuditClient extends Fake implements ApiClient {
   final requests = <Uri>[];
   ApiException? error;
+  bool emptyFirstPage = false;
 
   @override
   Future<dynamic> get(String path) async {
@@ -39,22 +40,27 @@ class _AuditClient extends Fake implements ApiClient {
     }
     final firstPage = uri.queryParameters['offset'] == '0';
     return {
-      'entries': [
-        {
-          'id': '33333333-3333-4333-8333-333333333333',
-          'actorId': _actor,
-          'action': firstPage ? 'UserRoleChanged' : 'UserDeactivated',
-          'entity': 'User',
-          'entityId': _entityId,
-          'occurredAtUtc': '2026-11-30T15:30:00Z',
-          'beforeValue': null,
-          'afterValue': {'role': 'Administrator'},
-        },
-      ],
+      'entries': emptyFirstPage && firstPage
+          ? []
+          : [
+              {
+                'id': '33333333-3333-4333-8333-333333333333',
+                'actorId': _actor,
+                'action': firstPage ? 'UserRoleChanged' : 'UserDeactivated',
+                'entity': 'User',
+                'entityId': _entityId,
+                'occurredAtUtc': '2026-11-30T15:30:00Z',
+                'beforeValue': null,
+                'afterValue': {'role': 'Administrator'},
+              },
+            ],
       'nextOffset': firstPage ? 50 : null,
     };
   }
 }
+
+TextButton _paginationButton(WidgetTester tester, String label) =>
+    tester.widget(find.widgetWithText(TextButton, label));
 
 Future<void> _openAudit(
   WidgetTester tester,
@@ -138,11 +144,48 @@ void main() {
   ) async {
     final client = _AuditClient();
     await _openAudit(tester, client, const Size(390, 844));
+    expect(find.text('Página 1'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNotNull);
     await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
     expect(client.requests.last.queryParameters['offset'], '50');
+    expect(find.text('Página 2'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNotNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNull);
     expect(find.text('Usuario desactivado'), findsOneWidget);
     expect(find.text('Rol cambiado'), findsNothing);
+    await tester.tap(find.text('Anterior'));
+    await tester.pumpAndSettle();
+    expect(client.requests.last.queryParameters['offset'], '0');
+    expect(find.text('Página 1'), findsOneWidget);
+  });
+
+  testWidgets('La página vacía conserva la navegación siguiente disponible', (
+    tester,
+  ) async {
+    final client = _AuditClient()..emptyFirstPage = true;
+    await _openAudit(tester, client, const Size(390, 844));
+    expect(find.text('No hay registros para esta consulta.'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNotNull);
+  });
+
+  testWidgets('Cambiar filtros reinicia la consulta a la primera página', (
+    tester,
+  ) async {
+    final client = _AuditClient();
+    await _openAudit(tester, client, const Size(390, 844));
+    await tester.tap(find.text('Siguiente'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(DropdownButtonFormField<AuditEntity>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Documento').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Consultar'));
+    await tester.pumpAndSettle();
+    expect(client.requests.last.queryParameters['offset'], '0');
+    expect(client.requests.last.queryParameters['entity'], 'Document');
   });
 
   testWidgets('Busca por nombre y correo y consulta por el usuario elegido', (

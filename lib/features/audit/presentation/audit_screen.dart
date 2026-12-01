@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
 import '../../../providers.dart';
+import '../../../shared/widgets/pagination_controls.dart';
 import '../../../shared/widgets/refreshable_body.dart';
 import '../../users/data/user_models.dart';
 import '../data/audit_models.dart';
@@ -244,25 +245,13 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (_offset > 0 || next != null)
-                      Wrap(
-                        spacing: 12,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          Text(
+                      PaginationControls(
+                        pageText:
                             'Página ${_offset ~/ AuditRepository.pageSize + 1}',
-                          ),
-                          TextButton(
-                            onPressed: _offset == 0
-                                ? null
-                                : () =>
-                                      _goTo(_offset - AuditRepository.pageSize),
-                            child: const Text('Anterior'),
-                          ),
-                          TextButton(
-                            onPressed: next == null ? null : () => _goTo(next),
-                            child: const Text('Siguiente'),
-                          ),
-                        ],
+                        onPrevious: _offset == 0
+                            ? null
+                            : () => _goTo(_offset - AuditRepository.pageSize),
+                        onNext: next == null ? null : () => _goTo(next),
                       ),
                     if (error != null) ...[
                       Text(

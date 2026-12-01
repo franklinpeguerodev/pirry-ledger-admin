@@ -1,3 +1,4 @@
+import '../../../shared/widgets/pagination_controls.dart';
 import '../../../shared/widgets/refreshable_body.dart';
 
 import 'package:flutter/material.dart';
@@ -474,32 +475,24 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                           child: Text('Sin registros en esta página.'),
                         ),
                       const SizedBox(height: 12),
-                      Text(
-                        'Página ${result.offset ~/ result.limit + 1} · ${result.totalCount} registros',
-                      ),
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        children: [
-                          TextButton(
-                            onPressed: result.offset == 0
-                                ? null
-                                : () => setState(() {
-                                    _offset = (result.offset - result.limit)
-                                        .clamp(0, result.offset);
-                                    _report = _fetch();
-                                  }),
-                            child: const Text('Anterior'),
-                          ),
-                          TextButton(
-                            onPressed: !result.hasNext
-                                ? null
-                                : () => setState(() {
-                                    _offset = result.offset + result.limit;
-                                    _report = _fetch();
-                                  }),
-                            child: const Text('Siguiente'),
-                          ),
-                        ],
+                      PaginationControls(
+                        pageText:
+                            'Página ${result.offset ~/ result.limit + 1} · ${result.totalCount} registros',
+                        onPrevious: result.offset == 0
+                            ? null
+                            : () => setState(() {
+                                _offset = (result.offset - result.limit).clamp(
+                                  0,
+                                  result.offset,
+                                );
+                                _report = _fetch();
+                              }),
+                        onNext: !result.hasNext
+                            ? null
+                            : () => setState(() {
+                                _offset = result.offset + result.limit;
+                                _report = _fetch();
+                              }),
                       ),
                     ],
                   ],

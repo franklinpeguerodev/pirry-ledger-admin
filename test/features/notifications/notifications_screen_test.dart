@@ -72,6 +72,9 @@ Widget app(Repository repository, Widget child) => ProviderScope(
   child: MaterialApp(home: Scaffold(body: child)),
 );
 
+TextButton _paginationButton(WidgetTester tester, String label) =>
+    tester.widget(find.widgetWithText(TextButton, label));
+
 void main() {
   testWidgets(
     'Abrir un aviso conserva sin leer hasta la confirmación del servidor',
@@ -156,10 +159,17 @@ void main() {
     final repository = Repository();
     await tester.pumpWidget(app(repository, const EmailQueueScreen()));
     await tester.pumpAndSettle();
+    expect(find.text('Página 1 · 51 correos'), findsOneWidget);
+    expect(find.text('Sin correos para estos filtros.'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNotNull);
     await tester.ensureVisible(find.text('Siguiente'));
     await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
     expect(repository.queries.last.offset, 50);
+    expect(find.text('Página 2 · 51 correos'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNotNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNull);
     final selector = find.byType(DropdownButtonFormField<EmailQueueStatus>);
     await tester.ensureVisible(selector);
     await tester.tap(selector);
@@ -168,6 +178,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.queries.last.offset, 0);
     expect(repository.queries.last.status, EmailQueueStatus.failed);
+    expect(find.text('Página 1 · 51 correos'), findsOneWidget);
   });
   testWidgets('La campana abre un modal con pestañas y permite cerrarlo', (
     tester,

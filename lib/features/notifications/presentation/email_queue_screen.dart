@@ -1,3 +1,4 @@
+import '../../../shared/widgets/pagination_controls.dart';
 import '../../../shared/widgets/refreshable_body.dart';
 
 import 'package:flutter/material.dart';
@@ -167,7 +168,6 @@ class _EmailQueueScreenState extends ConsumerState<EmailQueueScreen> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('Página ${_offset ~/ _limit + 1} · ${page.total} correos'),
                 if (page.items.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 32),
@@ -203,28 +203,21 @@ class _EmailQueueScreenState extends ConsumerState<EmailQueueScreen> {
                       ],
                     ),
                   ),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    TextButton(
-                      onPressed: _offset == 0
-                          ? null
-                          : () => setState(() {
-                              _offset = (_offset - _limit).clamp(0, _offset);
-                              _page = _fetch();
-                            }),
-                      child: const Text('Anterior'),
-                    ),
-                    TextButton(
-                      onPressed: _offset + _limit >= page.total
-                          ? null
-                          : () => setState(() {
-                              _offset += _limit;
-                              _page = _fetch();
-                            }),
-                      child: const Text('Siguiente'),
-                    ),
-                  ],
+                PaginationControls(
+                  pageText:
+                      'Página ${_offset ~/ _limit + 1} · ${page.total} correos',
+                  onPrevious: _offset == 0
+                      ? null
+                      : () => setState(() {
+                          _offset = (_offset - _limit).clamp(0, _offset);
+                          _page = _fetch();
+                        }),
+                  onNext: _offset + _limit >= page.total
+                      ? null
+                      : () => setState(() {
+                          _offset += _limit;
+                          _page = _fetch();
+                        }),
                 ),
               ],
             );
