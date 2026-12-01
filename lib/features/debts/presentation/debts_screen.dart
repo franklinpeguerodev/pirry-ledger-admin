@@ -7,7 +7,7 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 
 import '../../../providers.dart';
 import '../../../shared/widgets/sales_card.dart';
-import '../../branches/presentation/branch_selector.dart';
+import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../invoices/data/invoice_models.dart';
 
 class DebtsScreen extends ConsumerStatefulWidget {

@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
-import '../../branches/presentation/branch_selector.dart';
+import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../notifications/notification_providers.dart';
 import '../../notifications/presentation/notification_format.dart';
 import '../../reports/data/report_result.dart';
