@@ -1,5 +1,6 @@
 import '../../../shared/widgets/pagination_controls.dart';
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -297,19 +298,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final branches = ref.watch(reportBranchesProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Reportes'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar reporte',
-            onPressed: () => setState(() {
-              _report = _fetch();
-            }),
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+    return AdminShellPage(
+      title: 'Reportes',
+      actions: [
+        IconButton(
+          tooltip: 'Actualizar reporte',
+          onPressed: () => setState(() {
+            _report = _fetch();
+          }),
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
       body: RefreshableBody(
         onRefresh: _refresh,
         child: ListView(

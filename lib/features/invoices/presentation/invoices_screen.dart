@@ -7,6 +7,7 @@ import '../../../core/widgets/app_primary_button.dart';
 import '../../../core/widgets/hero_metric_card.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
@@ -96,96 +97,92 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final isDay = widget.businessDayId != null;
     final title = isDay ? 'Facturas de la jornada' : 'Facturas';
     final debt = isDay ? null : ref.watch(_monthlyDebt(widget.branchId));
-    return Theme(
-      data: pirryDesignTheme,
-      child: Material(
-        color: AppColors.background,
-        child: RefreshableBody(
-          onRefresh: _refresh,
-          child: CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppSpace.screen,
-                  AppSpace.screen,
-                  AppSpace.screen,
-                  AppSpace.sm,
-                ),
-                sliver: SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          style: pirryDesignTheme.textTheme.headlineSmall,
-                        ),
-                      ),
-                      if (debt != null) ...[
-                        const SizedBox(height: AppSpace.md),
-                        _DebtSummaryCard(
-                          debt: debt,
-                          retry: () =>
-                              ref.invalidate(_monthlyDebt(widget.branchId)),
-                        ),
-                      ],
-                      const SizedBox(height: AppSpace.sm),
-                      _InvoiceFilters(
-                        selected: _filter,
-                        onSelected: (filter) =>
-                            setState(() => _filter = filter),
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: AppSpace.sm),
-                        Text(_error!),
-                        AppPrimaryButton(
-                          label: 'Reintentar',
-                          onPressed: _refresh,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              if (_loading)
-                const SliverPadding(
-                  padding: EdgeInsets.symmetric(horizontal: AppSpace.screen),
-                  sliver: SliverToBoxAdapter(child: _InvoiceSkeleton()),
-                )
-              else if (visible.isEmpty && _error == null)
-                SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(
-                    child: Text(
-                      _filter == InvoiceStatus.all
-                          ? 'Sin facturas.'
-                          : 'Sin facturas para este estado.',
-                    ),
-                  ),
-                )
-              else if (visible.isNotEmpty)
+    return AdminShellPage(
+      title: title,
+      body: Theme(
+        data: pirryDesignTheme,
+        child: Material(
+          color: AppColors.background,
+          child: RefreshableBody(
+            onRefresh: _refresh,
+            child: CustomScrollView(
+              slivers: [
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(
                     AppSpace.screen,
-                    0,
                     AppSpace.screen,
-                    AppSpace.xl,
+                    AppSpace.screen,
+                    AppSpace.sm,
                   ),
-                  sliver: SliverList.separated(
-                    itemCount: visible.length,
-                    separatorBuilder: (_, _) =>
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (debt != null) ...[
+                          const SizedBox(height: AppSpace.md),
+                          _DebtSummaryCard(
+                            debt: debt,
+                            retry: () =>
+                                ref.invalidate(_monthlyDebt(widget.branchId)),
+                          ),
+                        ],
                         const SizedBox(height: AppSpace.sm),
-                    itemBuilder: (context, index) => _InvoiceCard(
-                      invoice: visible[index],
-                      onTap: () async {
-                        await context.push('/invoices/${visible[index].id}');
-                        if (mounted) await _refresh();
-                      },
+                        _InvoiceFilters(
+                          selected: _filter,
+                          onSelected: (filter) =>
+                              setState(() => _filter = filter),
+                        ),
+                        if (_error != null) ...[
+                          const SizedBox(height: AppSpace.sm),
+                          Text(_error!),
+                          AppPrimaryButton(
+                            label: 'Reintentar',
+                            onPressed: _refresh,
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
-            ],
+                if (_loading)
+                  const SliverPadding(
+                    padding: EdgeInsets.symmetric(horizontal: AppSpace.screen),
+                    sliver: SliverToBoxAdapter(child: _InvoiceSkeleton()),
+                  )
+                else if (visible.isEmpty && _error == null)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(
+                      child: Text(
+                        _filter == InvoiceStatus.all
+                            ? 'Sin facturas.'
+                            : 'Sin facturas para este estado.',
+                      ),
+                    ),
+                  )
+                else if (visible.isNotEmpty)
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpace.screen,
+                      0,
+                      AppSpace.screen,
+                      AppSpace.xl,
+                    ),
+                    sliver: SliverList.separated(
+                      itemCount: visible.length,
+                      separatorBuilder: (_, _) =>
+                          const SizedBox(height: AppSpace.sm),
+                      itemBuilder: (context, index) => _InvoiceCard(
+                        invoice: visible[index],
+                        onTap: () async {
+                          await context.push('/invoices/${visible[index].id}');
+                          if (mounted) await _refresh();
+                        },
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
       ),

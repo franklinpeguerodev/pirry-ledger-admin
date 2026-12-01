@@ -1,4 +1,5 @@
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -80,17 +81,15 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Detalle de deuda'),
-      actions: [
-        IconButton(
-          tooltip: 'Actualizar deuda',
-          onPressed: _reload,
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => AdminShellPage(
+    title: 'Detalle de deuda',
+    actions: [
+      IconButton(
+        tooltip: 'Actualizar deuda',
+        onPressed: _reload,
+        icon: const Icon(Icons.refresh),
+      ),
+    ],
     body: RefreshableBody(
       onRefresh: _refresh,
       child: FutureBuilder<(DebtSummary, DebtHistory)>(

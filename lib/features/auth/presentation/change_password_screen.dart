@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
@@ -53,8 +54,8 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Cambiar contrasena')),
+    return AdminShellPage(
+      title: 'Cambiar contraseña',
       body: Padding(
         padding: const EdgeInsets.all(24),
         child: Form(

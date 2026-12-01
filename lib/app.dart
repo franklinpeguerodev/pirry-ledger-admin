@@ -21,7 +21,7 @@ import 'package:pirry_ledger_admin/features/auth/presentation/change_password_sc
 import 'package:pirry_ledger_admin/shared/widgets/blocked_screen.dart';
 
 import 'shared/widgets/admin_home.dart';
-import 'shared/widgets/admin_shell.dart';
+import 'shared/widgets/shell/admin_shell.dart';
 import 'shared/widgets/admin_theme.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {

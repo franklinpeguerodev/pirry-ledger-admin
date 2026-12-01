@@ -14,7 +14,8 @@ import '../../core/widgets/section_header.dart';
 import '../../features/notifications/notification_providers.dart';
 import '../../features/reports/data/sales_repository.dart';
 import '../../providers.dart';
-import 'admin_shell.dart';
+import 'shell/admin_shell_header.dart';
+import 'shell/admin_shell.dart';
 import 'refreshable_body.dart';
 
 final _invoiceCount = FutureProvider.autoDispose((ref) async {
@@ -38,33 +39,36 @@ class AdminHome extends ConsumerWidget {
   const AdminHome({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) => RefreshableBody(
-    onRefresh: () async {
-      ref.invalidate(currentWeekSalesProvider);
-      ref.invalidate(openSalesProvider);
-      ref.invalidate(_invoiceCount);
-      ref.invalidate(_productCount);
-      ref.invalidate(notificationInboxProvider);
-      await Future.wait<void>([
-        waitForRefresh(ref.read(currentWeekSalesProvider.future)),
-        waitForRefresh(ref.read(openSalesProvider.future)),
-        waitForRefresh(ref.read(_invoiceCount.future)),
-        waitForRefresh(ref.read(_productCount.future)),
-        waitForRefresh(ref.read(notificationInboxProvider.future)),
-      ]);
-    },
-    child: _Dashboard(
-      open: ref.watch(openSalesProvider),
-      week: ref.watch(currentWeekSalesProvider),
-      invoices: ref.watch(_invoiceCount),
-      products: (
-        value: ref.watch(_productCount),
-        retry: () => ref.invalidate(_productCount),
+  Widget build(BuildContext context, WidgetRef ref) => AdminShellPage(
+    title: 'Inicio',
+    body: RefreshableBody(
+      onRefresh: () async {
+        ref.invalidate(currentWeekSalesProvider);
+        ref.invalidate(openSalesProvider);
+        ref.invalidate(_invoiceCount);
+        ref.invalidate(_productCount);
+        ref.invalidate(notificationInboxProvider);
+        await Future.wait<void>([
+          waitForRefresh(ref.read(currentWeekSalesProvider.future)),
+          waitForRefresh(ref.read(openSalesProvider.future)),
+          waitForRefresh(ref.read(_invoiceCount.future)),
+          waitForRefresh(ref.read(_productCount.future)),
+          waitForRefresh(ref.read(notificationInboxProvider.future)),
+        ]);
+      },
+      child: _Dashboard(
+        open: ref.watch(openSalesProvider),
+        week: ref.watch(currentWeekSalesProvider),
+        invoices: ref.watch(_invoiceCount),
+        products: (
+          value: ref.watch(_productCount),
+          retry: () => ref.invalidate(_productCount),
+        ),
+        refreshOpen: () => ref.invalidate(openSalesProvider),
+        refreshWeek: () => ref.invalidate(currentWeekSalesProvider),
+        refreshInvoices: () => ref.invalidate(_invoiceCount),
+        navigate: (path) => context.go(path),
       ),
-      refreshOpen: () => ref.invalidate(openSalesProvider),
-      refreshWeek: () => ref.invalidate(currentWeekSalesProvider),
-      refreshInvoices: () => ref.invalidate(_invoiceCount),
-      navigate: (path) => context.go(path),
     ),
   );
 }

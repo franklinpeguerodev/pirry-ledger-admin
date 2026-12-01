@@ -10,6 +10,7 @@ import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/status_chip.dart';
 import '../../../core/theme/app_formatters.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../invoices/data/invoice_models.dart';
 
@@ -47,17 +48,15 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
   @override
   Widget build(BuildContext context) {
     final branches = ref.watch(reportBranchesProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Deudas'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar deudas',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+    return AdminShellPage(
+      title: 'Deudas',
+      actions: [
+        IconButton(
+          tooltip: 'Actualizar deudas',
+          onPressed: _reload,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
       body: RefreshableBody(
         onRefresh: _refresh,
         child: ListView(
