@@ -6,6 +6,8 @@ import 'package:pirry_ledger_admin/features/users/data/users_repository.dart';
 import 'package:pirry_ledger_admin/features/users/presentation/users_screen.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
+import 'package:pirry_ledger_admin/core/widgets/status_chip.dart';
 
 class _UsersRepository extends Fake implements UsersRepository {
   int forceResetCalls = 0;
@@ -47,9 +49,23 @@ void main() {
   testWidgets(
     'Cancelar no fuerza el restablecimiento y confirmar lo envía una vez',
     (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
       final repository = _UsersRepository();
-      await tester.pumpWidget(_app(repository));
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: _app(repository),
+        ),
+      );
       await tester.pumpAndSettle();
+      expect(find.byType(AppCard), findsOneWidget);
+      expect(find.byType(StatusChip), findsNWidgets(2));
+      expect(find.text('Estándar'), findsOneWidget);
+      expect(find.text('Activo'), findsOneWidget);
+      expect(find.byTooltip('Acciones de usuario'), findsOneWidget);
 
       await _openResetDialog(tester);
       expect(

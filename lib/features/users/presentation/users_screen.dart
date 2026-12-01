@@ -9,6 +9,9 @@ import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
 import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
 import 'package:pirry_ledger_admin/features/users/data/user_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
+import 'package:pirry_ledger_admin/core/widgets/status_chip.dart';
+import 'package:pirry_ledger_admin/core/theme/app_tokens.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
@@ -326,7 +329,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 child: ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
                   separatorBuilder: (context, index) =>
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpace.sm),
                   itemCount: _users.length,
                   itemBuilder: (ctx, i) {
                     final u = _users[i];
@@ -401,9 +404,6 @@ class _UserCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final statusColor = user.active
-        ? adminOnSuccessContainer
-        : colors.onErrorContainer;
     final role = switch (user.role) {
       'Administrator' => 'Administrador',
       'Standard' => 'Estándar',
@@ -413,45 +413,47 @@ class _UserCard extends StatelessWidget {
     final date = MaterialLocalizations.of(context)
         .formatCompactDate(user.createdAtUtc.toLocal());
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [colors.surfaceContainerHigh, colors.primaryContainer],
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.md,
+              AppSpace.sm,
+              AppSpace.sm,
+              AppSpace.sm,
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: colors.secondaryContainer,
-                    foregroundColor: colors.onSecondaryContainer,
-                    child: Icon(
-                      user.isAdministrator
-                          ? Icons.admin_panel_settings_outlined
-                          : Icons.person_outline_rounded,
-                    ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: colors.surfaceContainerHigh,
+                  foregroundColor: colors.onSurface,
+                  child: Icon(
+                    user.isAdministrator
+                        ? Icons.admin_panel_settings_outlined
+                        : Icons.person_outline_rounded,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      user.name.isEmpty ? 'Sin nombre' : user.name,
-                      style: theme.textTheme.titleMedium,
-                    ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    user.name.isEmpty ? 'Sin nombre' : user.name,
+                    style: theme.textTheme.titleMedium,
                   ),
-                  actions,
-                ],
-              ),
+                ),
+                actions,
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.md,
+              0,
+              AppSpace.md,
+              AppSpace.md,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -459,26 +461,22 @@ class _UserCard extends StatelessWidget {
                   user.email.isEmpty ? 'Sin correo electrónico' : user.email,
                   style: theme.textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Text('Fecha de alta: $date', style: theme.textTheme.bodyMedium),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.sm,
                   children: [
-                    Chip(label: Text(role)),
-                    Chip(
-                      avatar: Icon(
-                        user.active
-                            ? Icons.check_circle_outline
-                            : Icons.block_rounded,
-                        color: statusColor,
-                      ),
-                      label: Text(user.active ? 'Activo' : 'Inactivo'),
-                      labelStyle: TextStyle(color: statusColor),
-                      backgroundColor: user.active
-                          ? adminSuccessContainer
-                          : colors.errorContainer,
+                    StatusChip(label: role, tone: AppStatusTone.info),
+                    StatusChip(
+                      label: user.active ? 'Activo' : 'Inactivo',
+                      tone: user.active
+                          ? AppStatusTone.success
+                          : AppStatusTone.danger,
+                      icon: user.active
+                          ? Icons.check_circle_outline
+                          : Icons.block_rounded,
                     ),
                   ],
                 ),
