@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
 import 'admin_theme.dart';
+import 'modal_transition.dart';
 
 class AdminMoreMenuItem {
   const AdminMoreMenuItem({
@@ -46,29 +47,14 @@ Future<String?> showAdminMoreMenu(
     barrierDismissible: true,
     barrierLabel: 'Cerrar menú de opciones',
     barrierColor: Colors.black.withValues(alpha: .72),
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : const Duration(milliseconds: 180),
+    transitionDuration: adminModalTransitionDuration(context),
     pageBuilder: (context, animation, secondaryAnimation) => AdminMoreMenu(
       items: items,
       currentPath: currentPath,
       onSelected: (path) => Navigator.of(context).pop(path),
       onClose: () => Navigator.of(context).pop(),
     ),
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      if (MediaQuery.disableAnimationsOf(context)) return child;
-      final curve = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-      );
-      return FadeTransition(
-        opacity: curve,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: .96, end: 1).animate(curve),
-          child: child,
-        ),
-      );
-    },
+    transitionBuilder: adminModalTransition,
   );
 }
 

@@ -185,4 +185,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Con movimiento reducido el menú devuelve la opción elegida', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: adminTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selected = await showAdminMoreMenu(
+                context,
+                items: menuItems(),
+                currentPath: '/home',
+              );
+            },
+            child: const Text('Abrir menú'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir menú'));
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('more-option-/products'));
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(selected, '/products');
+    expect(find.text('Abrir menú'), findsOneWidget);
+    expect(find.byType(AdminMoreMenu), findsNothing);
+  });
 }
