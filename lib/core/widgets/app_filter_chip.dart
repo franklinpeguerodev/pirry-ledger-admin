@@ -7,12 +7,14 @@ class AppFilterChip extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onSelected,
+    this.selectedForegroundColor = AppColors.primary,
     super.key,
   });
 
   final String label;
   final bool selected;
   final ValueChanged<bool>? onSelected;
+  final Color selectedForegroundColor;
 
   @override
   Widget build(BuildContext context) => ChoiceChip(
@@ -21,10 +23,11 @@ class AppFilterChip extends StatelessWidget {
     onSelected: onSelected,
     backgroundColor: AppColors.surfaceHigh,
     selectedColor: AppColors.primaryContainer,
-    checkmarkColor: AppColors.primary,
+    checkmarkColor: selectedForegroundColor,
     showCheckmark: true,
-    labelStyle: Theme.of(context).textTheme.labelMedium
-        ?.copyWith(color: selected ? AppColors.primary : AppColors.onSurface),
+    labelStyle: Theme.of(context).textTheme.labelMedium?.copyWith(
+      color: selected ? selectedForegroundColor : AppColors.onSurface,
+    ),
     shape: const StadiumBorder(),
     side: BorderSide.none,
     materialTapTargetSize: MaterialTapTargetSize.padded,

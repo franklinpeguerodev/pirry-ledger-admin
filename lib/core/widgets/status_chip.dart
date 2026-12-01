@@ -9,12 +9,14 @@ class StatusChip extends StatelessWidget {
     required this.label,
     required this.tone,
     this.icon,
+    this.tinted = false,
     super.key,
   });
 
   final String label;
   final AppStatusTone tone;
   final IconData? icon;
+  final bool tinted;
 
   @override
   Widget build(BuildContext context) {
@@ -26,12 +28,12 @@ class StatusChip extends StatelessWidget {
     };
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: icon == null
-            ? AppColors.surfaceHigh
-            : Color.alphaBlend(
+        color: tinted || icon != null
+            ? Color.alphaBlend(
                 foreground.withValues(alpha: .16),
                 AppColors.background,
-              ),
+              )
+            : AppColors.surfaceHigh,
         borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
       ),
       child: Padding(

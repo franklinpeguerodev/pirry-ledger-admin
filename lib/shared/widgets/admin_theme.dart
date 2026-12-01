@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pirry_ledger_core/ui/pirry_theme.dart' show pirryTheme;
 
+import '../../core/theme/app_tokens.dart';
+
 const adminRed = Color(0xFFB51F28);
 const adminInk = Color(0xFF171719);
 const adminSuccessContainer = Color(0xFF262629);
@@ -96,16 +98,7 @@ class AdminBrand extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: adminRed,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Padding(
-            padding: EdgeInsets.all(10),
-            child: Icon(Icons.lunch_dining_rounded, color: Colors.white),
-          ),
-        ),
+        const AdminBrandMark(),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
@@ -118,4 +111,24 @@ class AdminBrand extends StatelessWidget {
       ],
     );
   }
+}
+
+class AdminBrandMark extends StatelessWidget {
+  const AdminBrandMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      color: adminRed,
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)),
+    ),
+    child: Padding(
+      padding: EdgeInsets.all(10),
+      child: Icon(
+        Icons.lunch_dining_rounded,
+        size: AppSize.icon,
+        color: Colors.white,
+      ),
+    ),
+  );
 }

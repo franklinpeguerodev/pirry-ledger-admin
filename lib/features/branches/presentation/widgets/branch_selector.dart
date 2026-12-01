@@ -13,6 +13,7 @@ class BranchSelector extends StatelessWidget {
     required this.emptyOptionLabel,
     required this.onChanged,
     required this.onRetry,
+    this.pill = false,
     super.key,
   });
 
@@ -21,13 +22,38 @@ class BranchSelector extends StatelessWidget {
   final String emptyOptionLabel;
   final ValueChanged<String?>? onChanged;
   final VoidCallback onRetry;
+  final bool pill;
+
+  static const _pillBorder = OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+    borderSide: BorderSide.none,
+  );
 
   @override
   Widget build(BuildContext context) => branches.when(
     data: (items) => DropdownButtonFormField<String>(
       initialValue: branchId,
       isExpanded: true,
-      decoration: const InputDecoration(labelText: 'Sucursal'),
+      isDense: !pill,
+      icon: pill ? const Icon(Icons.keyboard_arrow_down_rounded) : null,
+      style: pill ? AppType.section.copyWith(color: AppColors.onSurface) : null,
+      decoration: pill
+          ? const InputDecoration(
+              filled: true,
+              fillColor: AppColors.surface,
+              prefixIcon: Icon(Icons.storefront_outlined),
+              prefixIconColor: AppColors.danger,
+              constraints: BoxConstraints(minHeight: AppSize.touchTarget),
+              contentPadding: EdgeInsetsDirectional.only(end: AppSpace.md),
+              border: _pillBorder,
+              enabledBorder: _pillBorder,
+              disabledBorder: _pillBorder,
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+                borderSide: BorderSide(color: AppColors.danger),
+              ),
+            )
+          : const InputDecoration(labelText: 'Sucursal'),
       items: [
         DropdownMenuItem(value: null, child: Text(emptyOptionLabel)),
         for (final branch in items.where((branch) => !branch.isAll))

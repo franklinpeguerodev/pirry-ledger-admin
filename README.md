@@ -393,8 +393,36 @@ ediciones reales siguen pendientes de revisión en el dispositivo con datos disp
 
 ### 9.3 Deudas y jornadas
 
-Deudas consulta el listado operativo por sucursal y permite filtrar pendientes y
-saldadas. El detalle muestra el saldo confirmado, transferencias pendientes, fecha de
+Abre **Deudas** desde la navegación de Admin para consultar el listado operativo
+por sucursal (RF-NEG-02). La tarjeta **Saldo pendiente** suma los saldos y cuenta
+las deudas pendientes en la sucursal seleccionada. Elige **Todas**, **Pendientes**
+o **Saldadas** para filtrar las filas sin cambiar ese resumen. Una fila con una
+transferencia sin confirmar muestra **Transferencia pendiente**.
+
+Para comprobarlo, elige **Todas las sucursales** y luego una sucursal con deudas
+de prueba. Compara el saldo y el conteo con las filas pendientes, cambia el filtro
+a **Saldadas** y comprueba que el resumen siga mostrando los pendientes de esa
+sucursal. Toca una fila para abrir el detalle y vuelve para comprobar la recarga.
+Usa **Actualizar deudas** o desliza hacia abajo para repetir la consulta.
+
+Verificación del rediseño (1 de diciembre de 2026): el agente ejecutó
+`flutter test test/features/operations/operational_screens_test.dart --name
+"El saldo sigue la sucursal|Un error al actualizar conserva|Una respuesta
+anterior no reemplaza|Volver del detalle actualiza" --no-pub`; las cuatro pruebas
+de resumen y filtros, conservación de datos ante error, respuesta tardía y
+recarga al volver del detalle pasaron. `flutter analyze --no-pub` y
+`git diff --check` también pasaron. Franklin tiene pendientes las pruebas
+completas de widgets de operaciones y actualización por gesto, y la revisión en
+tablet vertical y horizontal con texto al 100 % y al 200 %. Sigue pendiente
+comprobar que la prueba nueva falla en `develop` porque aún no existe la tarjeta
+de resumen y pasa en esta rama.
+
+El agente comprobó en el Samsung SM-G998U, mediante recarga de Flutter y una
+captura de **Inicio**, que el ícono blanco de hamburguesa recuperó su recuadro
+rojo y que el margen lo separa del borde de la barra superior. En teléfono el
+ícono abre el menú de navegación.
+
+El detalle muestra el saldo confirmado, transferencias pendientes, fecha de
 emisión y el historial administrativo de pagos. Permite registrar abonos y confirmar
 o rechazar una transferencia individual. El rechazo requiere motivo. El saldo y el
 historial se recargan tras la respuesta del servidor.

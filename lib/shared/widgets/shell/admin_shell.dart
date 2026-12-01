@@ -215,6 +215,9 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
+          leadingWidth: secondaryDestination
+              ? null
+              : AppSize.touchTarget + AppSpace.sm,
           leading: AnimatedBuilder(
             animation: _headerController,
             builder: (context, _) =>
@@ -230,7 +233,24 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                         onPressed: goBack,
                         icon: const Icon(Icons.arrow_back_rounded),
                       )
-                    : const SizedBox.shrink()),
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppSpace.sm,
+                        ),
+                        child: wide
+                            ? const Center(child: AdminBrandMark())
+                            : IconButton(
+                                key: const Key('openNavigationMenu'),
+                                tooltip: 'Abrir menú de navegación',
+                                padding: EdgeInsets.zero,
+                                onPressed: () {
+                                  selectMobileDestination(
+                                    mobileDestinations.length,
+                                  );
+                                },
+                                icon: const AdminBrandMark(),
+                              ),
+                      )),
           ),
           surfaceTintColor: Colors.transparent,
           backgroundColor: colors.surface,
