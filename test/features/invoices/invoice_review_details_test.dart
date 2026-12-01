@@ -80,7 +80,82 @@ class FacturasSimuladas extends Fake implements InvoicesRepository {
   ];
 }
 
+class FacturaSinPagos extends Fake implements InvoicesRepository {
+  @override
+  Future<List<InvoiceEdit>> edits(String id) async => const [];
+
+  @override
+  Future<Invoice> get(String id) async => Invoice.fromJson({
+    ...invoiceFixture(),
+    'id': id,
+    'state': 'NotDelivered',
+    'issuedByUserName': 'Cajera de prueba',
+    'issuedByUserId': '11111111-aaaa-1111-aaaa-111111111111',
+    'businessDayId': '22222222-bbbb-2222-bbbb-222222222222',
+    'total': 1500,
+    'paidAmount': 0,
+    'balance': 1500,
+    'items': [
+      {
+        'id': 'producto',
+        'name': 'La Pirry burger',
+        'unitPrice': 300,
+        'quantity': 5,
+        'lineTotal': 1500,
+      },
+    ],
+  });
+}
+
 void main() {
+  for (final (size, scale) in [
+    (const Size(390, 860), 1.0),
+    (const Size(320, 640), 2.0),
+    (const Size(800, 1280), 2.0),
+    (const Size(1280, 800), 2.0),
+  ]) {
+    testWidgets(
+      'El detalle muestra el resumen y permite abrir el historial en $size a $scale',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              invoicesRepositoryProvider.overrideWithValue(FacturaSinPagos()),
+            ],
+            child: MaterialApp(
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context).copyWith(
+                  textScaler: TextScaler.linear(scale),
+                  disableAnimations: true,
+                ),
+                child: child!,
+              ),
+              home: const InvoiceDetailScreen(id: '0a7cdfc2'),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Factura 0a7cdfc2'), findsOneWidget);
+        expect(find.text('Total de la factura'), findsOneWidget);
+        expect(find.text('RD\$ 1,500.00'), findsNWidgets(3));
+        expect(find.text('RD\$ 0.00'), findsOneWidget);
+        expect(find.text('Sin entregar'), findsOneWidget);
+        expect(find.text('La Pirry burger'), findsOneWidget);
+        expect(find.text('Sin pagos registrados.'), findsOneWidget);
+        final history = find.text('Historial de ediciones');
+        await tester.ensureVisible(history);
+        await tester.tap(history);
+        await tester.pumpAndSettle();
+        expect(find.text('Sin ediciones registradas.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('El historial muestra el responsable de la edición', (
     tester,
   ) async {

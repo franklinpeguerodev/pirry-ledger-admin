@@ -3,8 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_admin/features/notifications/notification_providers.dart';
-import 'package:pirry_ledger_admin/shared/widgets/admin_shell.dart';
-import 'package:pirry_ledger_admin/shared/widgets/admin_more_menu.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_more_menu.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 
 GoRouter router({String initial = '/home'}) => GoRouter(
@@ -37,7 +37,7 @@ void phone(WidgetTester tester) {
 }
 
 Future<void> openMenu(WidgetTester tester) async {
-  await tester.tap(find.byType(NavigationDestination).last);
+  await tester.tap(find.byTooltip('Más'));
   await tester.pumpAndSettle();
 }
 
@@ -113,6 +113,54 @@ void main() {
     },
   );
 
+  testWidgets('La marca de Pirry abre el menú de navegación', (tester) async {
+    phone(tester);
+    final navigation = router();
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    final menuButton = find.byTooltip('Abrir menú de navegación');
+    expect(menuButton, findsOneWidget);
+    expect(
+      find.descendant(of: menuButton, matching: find.byType(AdminBrandMark)),
+      findsOneWidget,
+    );
+
+    await tester.tap(menuButton);
+    await tester.pumpAndSettle();
+    expect(find.byType(AdminMoreMenu), findsOneWidget);
+
+    final usersOption = find.byKey(const ValueKey('more-option-/users'));
+    await tester.ensureVisible(usersOption);
+    await tester.tap(usersOption);
+    await tester.pumpAndSettle();
+    expect(find.text('Contenido de Usuarios'), findsOneWidget);
+    expect(navigation.routeInformationProvider.value.uri.path, '/users');
+  });
+
+  testWidgets('La barra superior de tablet muestra la marca de Pirry', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final navigation = router(initial: '/debts');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AdminBrandMark),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(NavigationRail), findsOneWidget);
+  });
+
   testWidgets('Volver conserva la operación anterior cuando existe historial', (
     tester,
   ) async {
@@ -185,4 +233,44 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Con movimiento reducido el menú devuelve la opción elegida', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1800);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    String? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: adminTheme(),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(disableAnimations: true),
+          child: child!,
+        ),
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              selected = await showAdminMoreMenu(
+                context,
+                items: menuItems(),
+                currentPath: '/home',
+              );
+            },
+            child: const Text('Abrir menú'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Abrir menú'));
+    await tester.pumpAndSettle();
+    final option = find.byKey(const ValueKey('more-option-/products'));
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+    expect(selected, '/products');
+    expect(find.text('Abrir menú'), findsOneWidget);
+    expect(find.byType(AdminMoreMenu), findsNothing);
+  });
 }

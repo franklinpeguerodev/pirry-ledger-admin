@@ -8,6 +8,8 @@ import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permission_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell_header.dart';
 
 class PermissionsScreen extends ConsumerStatefulWidget {
   const PermissionsScreen({super.key, this.invoiceId});
@@ -72,24 +74,12 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     setState(() => _resolving = true);
     try {
       if (request.cancellationInvoiceId != null) {
-        final confirmed = await showDialog<bool>(
+        final confirmed = await showConfirmationDialog(
           context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Aprobar anulación'),
-            content: Text(
-              'Se anulará la factura ${request.cancellationInvoiceId}.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: const Text('Volver'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: const Text('Aprobar y anular'),
-              ),
-            ],
-          ),
+          title: 'Aprobar anulación',
+          content: 'Se anulará la factura ${request.cancellationInvoiceId}.',
+          cancelText: 'Volver',
+          confirmText: 'Aprobar y anular',
         );
         if (!mounted || confirmed != true) return;
       }
@@ -265,57 +255,62 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.invoiceId == null ? 'Permisos' : 'Anulación de factura',
+    return AdminShellPage(
+      title: widget.invoiceId == null ? 'Permisos' : 'Anulación de factura',
+      actions: [
+        IconButton(
+          icon: const Icon(Icons.bar_chart),
+          tooltip: 'Ver reportes de ventas',
+          onPressed: () => context.go('/reports'),
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.bar_chart),
-            tooltip: 'Ver reportes de ventas',
-            onPressed: () => context.go('/reports'),
+      ],
+      body: Column(
+        children: [
+          Material(
+            color: Theme.of(context).colorScheme.surface,
+            child: TabBar(
+              controller: _tabs,
+              tabs: const [
+                Tab(text: 'Pendientes'),
+                Tab(text: 'Mías'),
+              ],
+            ),
+          ),
+          Expanded(
+            child: RefreshableBody(
+              onRefresh: () async {
+                if (!_resolving) await _load();
+              },
+              child: _loading
+                  ? const RefreshPlaceholder(
+                      child: Center(child: CircularProgressIndicator()),
+                    )
+                  : _error != null
+                  ? RefreshPlaceholder(
+                      child: Center(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(_error!),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              onPressed: _load,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : TabBarView(
+                      controller: _tabs,
+                      children: [
+                        _list(_pending, showActions: true),
+                        _list(_mine, showActions: false),
+                      ],
+                    ),
+            ),
           ),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Pendientes'),
-            Tab(text: 'Mias'),
-          ],
-        ),
-      ),
-      body: RefreshableBody(
-        onRefresh: () async {
-          if (!_resolving) await _load();
-        },
-        child: _loading
-            ? const RefreshPlaceholder(
-                child: Center(child: CircularProgressIndicator()),
-              )
-            : _error != null
-            ? RefreshPlaceholder(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _load,
-                        child: const Text('Reintentar'),
-                      ),
-                    ],
-                  ),
-                ),
-              )
-            : TabBarView(
-                controller: _tabs,
-                children: [
-                  _list(_pending, showActions: true),
-                  _list(_mine, showActions: false),
-                ],
-              ),
       ),
       floatingActionButton: widget.invoiceId != null
           ? null

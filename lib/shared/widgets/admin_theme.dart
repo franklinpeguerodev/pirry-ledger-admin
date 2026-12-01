@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:pirry_ledger_core/ui/pirry_theme.dart' show pirryTheme;
 
+import '../../core/theme/app_tokens.dart';
+
 const adminRed = Color(0xFFB51F28);
 const adminInk = Color(0xFF171719);
 const adminSuccessContainer = Color(0xFF262629);
@@ -14,16 +16,16 @@ ThemeData adminTheme() {
         brightness: Brightness.dark,
         dynamicSchemeVariant: DynamicSchemeVariant.monochrome,
       ).copyWith(
-        primary: const Color(0xFFFF858C),
+        primary: const Color(0xFFFF8D94),
         onPrimary: const Color(0xFF380006),
-        primaryContainer: const Color(0xFF382025),
+        primaryContainer: const Color(0xFF442329),
         onPrimaryContainer: const Color(0xFFFFDADD),
         secondaryContainer: const Color(0xFF29292D),
         onSecondaryContainer: const Color(0xFFF5F5F6),
         surface: const Color(0xFF0D0D0F),
-        surfaceContainerLow: const Color(0xFF161618),
-        surfaceContainer: const Color(0xFF1C1C1F),
-        surfaceContainerHigh: const Color(0xFF242427),
+        surfaceContainerLow: const Color(0xFF181719),
+        surfaceContainer: const Color(0xFF201E21),
+        surfaceContainerHigh: const Color(0xFF2A272B),
         onSurface: const Color(0xFFF5F5F6),
         onSurfaceVariant: const Color(0xFFBDBDC5),
         outline: const Color(0xFF85858F),
@@ -44,6 +46,12 @@ ThemeData adminTheme() {
       backgroundColor: scheme.surface,
       foregroundColor: scheme.onSurface,
       scrolledUnderElevation: 0,
+    ),
+    navigationRailTheme: NavigationRailThemeData(
+      backgroundColor: scheme.surface,
+      indicatorColor: scheme.primaryContainer,
+      selectedIconTheme: IconThemeData(color: scheme.onPrimaryContainer),
+      unselectedIconTheme: IconThemeData(color: scheme.onSurfaceVariant),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
@@ -90,16 +98,7 @@ class AdminBrand extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: adminRed,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Padding(
-            padding: EdgeInsets.all(10),
-            child: Icon(Icons.lunch_dining_rounded, color: Colors.white),
-          ),
-        ),
+        const AdminBrandMark(),
         const SizedBox(width: 12),
         Flexible(
           child: Text(
@@ -112,4 +111,24 @@ class AdminBrand extends StatelessWidget {
       ],
     );
   }
+}
+
+class AdminBrandMark extends StatelessWidget {
+  const AdminBrandMark({super.key});
+
+  @override
+  Widget build(BuildContext context) => const DecoratedBox(
+    decoration: BoxDecoration(
+      color: adminRed,
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.sm)),
+    ),
+    child: Padding(
+      padding: EdgeInsets.all(10),
+      child: Icon(
+        Icons.lunch_dining_rounded,
+        size: AppSize.icon,
+        color: Colors.white,
+      ),
+    ),
+  );
 }

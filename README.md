@@ -276,8 +276,10 @@ visibles y el regreso desde Jornadas a Inicio.
 Inicio consulta `/api/reports/business/open-sales` para las jornadas abiertas. El
 apartado Reportes permite elegir cualquiera de los diez reportes del backend.
 
-Inicio muestra primero **Ventas en curso** y debajo **Ventas de esta semana**. La
-tarjeta semanal consulta `/api/reports/business/sales` con `grouping=Week`, desde el
+Inicio destaca **Ventas en curso**. Debajo muestra **Ventas de esta semana** junto a
+los conteos de **Facturas** y **Productos** cuando el ancho y el tamaño del texto lo
+permiten. Los accesos rápidos muestran el icono y el nombre de cada destino.
+La tarjeta semanal consulta `/api/reports/business/sales` con `grouping=Week`, desde el
 lunes hasta la fecha actual en horario dominicano (UTC-4). Muestra el importe global
 del servidor, las fechas consultadas y la indicación **Jornadas cerradas · todas las
 sucursales**. Las jornadas abiertas siguen en **Ventas en curso**, en una tarjeta
@@ -329,6 +331,17 @@ permiten filtrar por nombres históricos exactos, uno por línea y respetando
 mayúsculas. Con productos seleccionados, los métodos de cobro pueden omitirse por
 contrato. Los totales globales y por sucursal se leen de la respuesta.
 
+El panel de Ventas responde cuánto vendió el negocio en jornadas cerradas y cómo
+se distribuyeron las ventas por sucursal. Destaca el total y las facturas del período. Muestra ventas
+semanales y, para rangos de hasta 62 días, ventas diarias acumuladas por sucursal.
+Al consultar un mes agrega seis meses de historial y compara con el mes anterior.
+Si el mes está en curso, la comparación usa los días transcurridos que existen en
+el mes anterior. Las gráficas de tiempo ofrecen **Ver valores** para consultar los
+importes exactos y los períodos sin registros. Cada tarjeta carga por separado y
+explica si necesita otro rango. El panel también muestra los cinco
+productos con mayor importe de venta en RD$ y, al consultar todos los productos, los métodos de
+cobro por sucursal.
+
 Deudas y cierres tienen páginas de 25, 50 o 100 registros y controles Anterior y
 Siguiente. Sus totales corresponden al filtro completo. Las transferencias pendientes
 conservan el saldo confirmado. Una jornada reabierta muestra su copia informativa y
@@ -338,10 +351,27 @@ Para comprobarlo en el teléfono, abrir Reportes, seleccionar cada tipo y probar
 fechas, sucursales, agrupación, nombres históricos y paginación. Los errores presentan
 el mensaje del backend y permiten reintentar.
 
+Para revisar el rediseño, repetir el flujo en tablet vertical y horizontal. En
+**Ventas**, comprobar los importes contra **Ver valores** y **Totales del conjunto**,
+cambiar entre **Este mes** y **Mes anterior**, y seleccionar una sucursal y un producto.
+Confirmar que el total refleja el filtro y que **Cobros por método y sucursal** aparece
+al volver a **Todos los productos**. Revisar también el texto ampliado y el botón de
+actualizar con el filtro aplicado (RF-REP-02, RF-REP-03 y RF-REP-05).
+
+Verificación del rediseño el 1 de diciembre de 2026: el agente ejecutó
+`flutter analyze --no-pub` sin incidencias. La ejecución de las pruebas de Flutter
+y la revisión en tablet vertical y horizontal quedan pendientes.
+
 Verificación del agente del 27 de noviembre de 2026: 141 pruebas de Flutter aprobadas,
 con análisis sin incidencias, en la integración de reportes descrita arriba.
 
 ### 9.2 Facturas
+
+El listado se puede filtrar por estado con una fila de opciones desplazable.
+**Deuda pendiente del mes** usa el importe y el conteo del reporte de deudas
+pendientes del servidor, para jornadas cerradas dentro del período que indica
+la tarjeta. El filtro de estado cambia solo el listado. La vista de una jornada
+concreta muestra sus facturas sin el resumen mensual.
 
 El detalle de factura conserva y presenta el nombre e identificador del emisor y la
 jornada asociada. Las respuestas antiguas con esos campos ausentes se muestran con
@@ -385,8 +415,36 @@ ediciones reales siguen pendientes de revisión en el dispositivo con datos disp
 
 ### 9.3 Deudas y jornadas
 
-Deudas consulta el listado operativo por sucursal y permite filtrar pendientes y
-saldadas. El detalle muestra el saldo confirmado, transferencias pendientes, fecha de
+Abre **Deudas** desde la navegación de Admin para consultar el listado operativo
+por sucursal (RF-NEG-02). La tarjeta **Saldo pendiente** suma los saldos y cuenta
+las deudas pendientes en la sucursal seleccionada. Elige **Todas**, **Pendientes**
+o **Saldadas** para filtrar las filas sin cambiar ese resumen. Una fila con una
+transferencia sin confirmar muestra **Transferencia pendiente**.
+
+Para comprobarlo, elige **Todas las sucursales** y luego una sucursal con deudas
+de prueba. Compara el saldo y el conteo con las filas pendientes, cambia el filtro
+a **Saldadas** y comprueba que el resumen siga mostrando los pendientes de esa
+sucursal. Toca una fila para abrir el detalle y vuelve para comprobar la recarga.
+Usa **Actualizar deudas** o desliza hacia abajo para repetir la consulta.
+
+Verificación del rediseño (1 de diciembre de 2026): el agente ejecutó
+`flutter test test/features/operations/operational_screens_test.dart --name
+"El saldo sigue la sucursal|Un error al actualizar conserva|Una respuesta
+anterior no reemplaza|Volver del detalle actualiza" --no-pub`; las cuatro pruebas
+de resumen y filtros, conservación de datos ante error, respuesta tardía y
+recarga al volver del detalle pasaron. `flutter analyze --no-pub` y
+`git diff --check` también pasaron. Franklin tiene pendientes las pruebas
+completas de widgets de operaciones y actualización por gesto, y la revisión en
+tablet vertical y horizontal con texto al 100 % y al 200 %. Sigue pendiente
+comprobar que la prueba nueva falla en `develop` porque aún no existe la tarjeta
+de resumen y pasa en esta rama.
+
+El agente comprobó en el Samsung SM-G998U, mediante recarga de Flutter y una
+captura de **Inicio**, que el ícono blanco de hamburguesa recuperó su recuadro
+rojo y que el margen lo separa del borde de la barra superior. En teléfono el
+ícono abre el menú de navegación.
+
+El detalle muestra el saldo confirmado, transferencias pendientes, fecha de
 emisión y el historial administrativo de pagos. Permite registrar abonos y confirmar
 o rechazar una transferencia individual. El rechazo requiere motivo. El saldo y el
 historial se recargan tras la respuesta del servidor.
@@ -720,13 +778,13 @@ ficticios. Los nombres de las pruebas están en español.
 | `test/features/auth/` | Acceso, activación y recuperación (`access_flow_test.dart`); cierre de sesión y redirección (`logout_redirect_test.dart`). |
 | `test/session_restore_test.dart` | Restauración de la sesión al abrir la app. |
 | `test/features/invoices/` | Repositorio de facturas, metadatos, detalle y revisión, diálogo de acciones y anulación desde Permisos. |
-| `test/features/operations/` | Jornadas y deudas: contratos, pantallas, bloqueos de cierre (`closing_blockers_test.dart`) y navegación. |
+| `test/features/operations/` | Jornadas y deudas: contratos, pantallas, bloqueos de cierre (`closing_blockers_test.dart`), filtros al navegar a Facturas y cambio móvil/rail en 839/840 dp. |
 | `test/features/notifications/` | Repositorio y pantalla de notificaciones y cola de envíos. |
 | `test/features/reports/` | Repositorios de reportes y ventas, y pantalla de reportes. |
 | `test/features/audit/` | Contrato de consulta y acceso, detalle y paginación. |
 | `test/features/products/categories_refresh_test.dart` | Creación y edición de categorías con actualización del catálogo. |
 | `test/features/refresh_sections_test.dart` | Gesto para actualizar por sección. |
-| `test/shared/widgets/` | Menú Más (`admin_more_menu_test.dart`) y ventas semanales en Inicio (`home_weekly_sales_test.dart`). |
+| `test/shared/widgets/` | Menú Más (`admin_more_menu_test.dart`), ventas semanales en Inicio (`home_weekly_sales_test.dart`) y navegación del shell (cabecera, campana, targets y texto al 200 %). |
 
 La cobertura de teléfono y tablet vertical y horizontal se describe en cada módulo de
 la sección 9.
@@ -770,3 +828,11 @@ la sección 9.
   ejecutaron pruebas de Flutter ni compilaciones en esta actualización; esas comprobaciones
   siguen el flujo de la sección 5. El cambio no modifica código ni configuración. El
   dominio y los pins siguen en `network_security_config.xml` (sección 14).
+- **1 de diciembre de 2026 (agente).** Se consolidó en `lib/shared/widgets/shell/` la
+  cabecera, la navegación móvil, el rail y Más. Las pantallas envían título y acciones al
+  shell; las rutas, sus parámetros y el navegador `ShellRoute` existente se mantienen.
+  `flutter analyze --no-pub` terminó con `No issues found!`. Pasaron 79 pruebas focalizadas:
+  navegación a Facturas desde Jornadas con sus filtros, detalle y Atrás, ancho de 839/840 dp,
+  texto al 200 %, teclado, campana, perfil/cierre de sesión, Más y pantallas afectadas.
+  Franklin ejecuta las pruebas completas y las verificaciones en dispositivo tras integrar
+  el PR; esa evidencia sigue pendiente.

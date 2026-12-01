@@ -1,11 +1,12 @@
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
-import '../../../shared/widgets/sales_card.dart';
+import '../../../core/theme/app_formatters.dart';
 import '../../invoices/data/invoice_models.dart';
 import '../../invoices/presentation/invoice_action_dialog.dart';
 import '../../invoices/presentation/payment_record_card.dart';
@@ -80,17 +81,15 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Detalle de deuda'),
-      actions: [
-        IconButton(
-          tooltip: 'Actualizar deuda',
-          onPressed: _reload,
-          icon: const Icon(Icons.refresh),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => AdminShellPage(
+    title: 'Detalle de deuda',
+    actions: [
+      IconButton(
+        tooltip: 'Actualizar deuda',
+        onPressed: _reload,
+        icon: const Icon(Icons.refresh),
+      ),
+    ],
     body: RefreshableBody(
       onRefresh: _refresh,
       child: FutureBuilder<(DebtSummary, DebtHistory)>(
@@ -130,11 +129,11 @@ class _DebtDetailScreenState extends ConsumerState<DebtDetailScreen> {
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               Text(
-                formatReportMoney(debt.outstandingAmount),
+                formatMoney(debt.outstandingAmount),
                 style: Theme.of(context).textTheme.headlineMedium,
               ),
               if (debt.total != null)
-                Text('Importe original: ${formatReportMoney(debt.total!)}'),
+                Text('Importe original: ${formatMoney(debt.total!)}'),
               if (debt.issuedAtUtc != null)
                 Text('Emisión: ${notificationDate(debt.issuedAtUtc!)}'),
               Text(debt.isSettled ? 'Deuda saldada' : 'Deuda pendiente'),
@@ -263,7 +262,7 @@ class _TransferDialogState extends State<_TransferDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(formatReportMoney(widget.payment.amount)),
+              Text(formatMoney(widget.payment.amount)),
               if (!widget.approve)
                 TextFormField(
                   enabled: !_saving,

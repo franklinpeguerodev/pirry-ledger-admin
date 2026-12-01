@@ -1,7 +1,7 @@
-import '../../features/notifications/notification_providers.dart';
-import '../../features/notifications/presentation/notifications_screen.dart';
-
 import 'dart:ui' show ImageFilter;
+
+import '../../../features/notifications/notification_providers.dart';
+import '../../../features/notifications/presentation/notifications_screen.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
@@ -9,14 +9,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
-import 'admin_theme.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../admin_theme.dart';
 import 'admin_more_menu.dart';
+import 'admin_mobile_navigation_bar.dart';
+import 'admin_shell_header.dart';
 
-class AdminShell extends ConsumerWidget {
+class AdminShell extends ConsumerStatefulWidget {
   const AdminShell({required this.path, required this.child, super.key});
 
   final String path;
   final Widget child;
+
+  @override
+  ConsumerState<AdminShell> createState() => _AdminShellState();
 
   static const destinations = [
     (
@@ -90,9 +96,27 @@ class AdminShell extends ConsumerWidget {
       detail: Icons.manage_search_rounded,
     ),
   ];
+}
+
+class _AdminShellState extends ConsumerState<AdminShell> {
+  late final _headerController = AdminShellHeaderController(widget.path);
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void didUpdateWidget(AdminShell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _headerController.updateLocation(widget.path);
+  }
+
+  @override
+  void dispose() {
+    _headerController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final path = widget.path;
+    final child = widget.child;
     final unread =
         ref
             .watch(notificationInboxProvider)
@@ -102,10 +126,10 @@ class AdminShell extends ConsumerWidget {
         0;
     final colors = Theme.of(context).colorScheme;
     final wide = MediaQuery.sizeOf(context).width >= 840;
-    final selected = destinations.indexWhere(
+    final selected = AdminShell.destinations.indexWhere(
       (item) => path == item.path || path.startsWith('${item.path}/'),
     );
-    final mobileDestinations = destinations
+    final mobileDestinations = AdminShell.destinations
         .where(
           (item) => const [
             '/home',
@@ -121,55 +145,140 @@ class AdminShell extends ConsumerWidget {
     final activeMobileIndex = mobileIndex < 0
         ? mobileDestinations.length
         : mobileIndex;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final nestedPrimary = mobileDestinations.any(
+      (item) => path.startsWith('${item.path}/'),
+    );
     final secondaryDestination =
-        selected >= 0 &&
-        !mobileDestinations.any(
-          (item) => item.path == destinations[selected].path,
-        );
+        (selected >= 0 &&
+            !mobileDestinations.any(
+              (item) => item.path == AdminShell.destinations[selected].path,
+            )) ||
+        nestedPrimary ||
+        path == '/change-password';
     final canPop = context.canPop();
     final returnToHome = secondaryDestination && !canPop;
+    String backTarget() {
+      if (nestedPrimary) {
+        return mobileDestinations
+            .firstWhere((item) => path.startsWith('${item.path}/'))
+            .path;
+      }
+      return '/home';
+    }
+
     void goBack() {
       if (context.canPop()) {
         context.pop();
       } else {
-        context.go('/home');
+        context.go(backTarget());
       }
     }
 
-    void navigate(int index) => context.go(destinations[index].path);
+    void navigate(int index) => context.go(AdminShell.destinations[index].path);
+
+    Future<void> selectMobileDestination(int index) async {
+      if (index < mobileDestinations.length) {
+        context.go(mobileDestinations[index].path);
+        return;
+      }
+      final selected = await showAdminMoreMenu(
+        context,
+        currentPath: path,
+        items: [
+          for (final item in AdminShell.destinations.where(
+            (item) =>
+                !mobileDestinations.any((primary) => primary.path == item.path),
+          ))
+            AdminMoreMenuItem(
+              path: item.path,
+              title: item.label,
+              icon: item.selected,
+              detailIcon: item.detail,
+            ),
+        ],
+      );
+      if (selected != null && context.mounted) context.go(selected);
+    }
+
+    final defaultTitle = _defaultShellTitle(path);
+    final mobileItems = [
+      for (final item in mobileDestinations)
+        (icon: item.icon, label: item.label),
+      (icon: Icons.grid_view_rounded, label: 'Más'),
+    ];
 
     return PopScope(
       canPop: !returnToHome,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && returnToHome) context.go('/home');
+        if (!didPop && returnToHome) context.go(backTarget());
       },
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          leading: secondaryDestination
-              ? IconButton(
-                  key: const Key('backToMainMenu'),
-                  tooltip: canPop ? 'Volver' : 'Volver al inicio',
-                  onPressed: goBack,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                )
-              : null,
-          elevation: 1,
-          scrolledUnderElevation: 1,
-          shadowColor: Theme.of(context).colorScheme.shadow
-              .withValues(alpha: .14),
+          leadingWidth: secondaryDestination
+              ? null
+              : AppSize.touchTarget + AppSpace.sm,
+          leading: AnimatedBuilder(
+            animation: _headerController,
+            builder: (context, _) =>
+                _headerController.header?.leading ??
+                (secondaryDestination
+                    ? IconButton(
+                        key: const Key('backToMainMenu'),
+                        tooltip: canPop
+                            ? 'Volver'
+                            : nestedPrimary
+                            ? 'Volver a la lista'
+                            : 'Volver al inicio',
+                        onPressed: goBack,
+                        icon: const Icon(Icons.arrow_back_rounded),
+                      )
+                    : Padding(
+                        padding: const EdgeInsetsDirectional.only(
+                          start: AppSpace.sm,
+                        ),
+                        child: wide
+                            ? const Center(child: AdminBrandMark())
+                            : IconButton(
+                                key: const Key('openNavigationMenu'),
+                                tooltip: 'Abrir menú de navegación',
+                                padding: EdgeInsets.zero,
+                                onPressed: () {
+                                  selectMobileDestination(
+                                    mobileDestinations.length,
+                                  );
+                                },
+                                icon: const AdminBrandMark(),
+                              ),
+                      )),
+          ),
           surfaceTintColor: Colors.transparent,
           backgroundColor: colors.surface,
           foregroundColor: colors.onSurface,
-          title: const AdminBrand(),
+          title: AnimatedBuilder(
+            animation: _headerController,
+            builder: (context, _) =>
+                Text(_headerController.header?.title ?? defaultTitle),
+          ),
           actions: [
+            AnimatedBuilder(
+              animation: _headerController,
+              builder: (context, _) => Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...?_headerController.header?.actions,
+                  const SizedBox(width: AppSpace.xs),
+                ],
+              ),
+            ),
             IconButton(
               tooltip: 'Notificaciones, $unread sin leer',
               onPressed: () async {
                 ref.invalidate(notificationInboxProvider);
                 await showNotificationsModal(context);
-                if (context.mounted) ref.invalidate(notificationInboxProvider);
+                if (context.mounted) {
+                  ref.invalidate(notificationInboxProvider);
+                }
               },
               icon: Badge(
                 isLabelVisible: unread > 0,
@@ -211,7 +320,7 @@ class AdminShell extends ConsumerWidget {
                 }
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: AppSpace.xs),
           ],
         ),
         body: Row(
@@ -222,7 +331,7 @@ class AdminShell extends ConsumerWidget {
                 selectedIndex: selected < 0 ? null : selected,
                 onDestinationSelected: navigate,
                 destinations: [
-                  for (final item in destinations)
+                  for (final item in AdminShell.destinations)
                     NavigationRailDestination(
                       icon: AdminMenuIcon(icon: item.icon, detail: item.detail),
                       selectedIcon: AdminMenuIcon(
@@ -237,10 +346,13 @@ class AdminShell extends ConsumerWidget {
               const VerticalDivider(width: 1),
             ],
             Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: child,
+              child: AdminShellHeaderScope(
+                controller: _headerController,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1120),
+                    child: child,
+                  ),
                 ),
               ),
             ),
@@ -248,69 +360,27 @@ class AdminShell extends ConsumerWidget {
         ),
         bottomNavigationBar: wide
             ? null
-            : NavigationBar(
-                backgroundColor: colors.surface,
-                surfaceTintColor: Colors.transparent,
-                indicatorColor: colors.primaryContainer,
-                labelTextStyle: WidgetStatePropertyAll(
-                  TextStyle(color: colors.onSurface, fontSize: 12),
-                ),
+            : AdminMobileNavigationBar(
+                items: mobileItems,
+                onSelected: selectMobileDestination,
                 selectedIndex: activeMobileIndex,
-                onDestinationSelected: (index) async {
-                  if (index < mobileDestinations.length) {
-                    context.go(mobileDestinations[index].path);
-                    return;
-                  }
-                  final selected = await showAdminMoreMenu(
-                    context,
-                    currentPath: path,
-                    items: [
-                      for (final item in destinations.where(
-                        (item) => !mobileDestinations.any(
-                          (primary) => primary.path == item.path,
-                        ),
-                      ))
-                        AdminMoreMenuItem(
-                          path: item.path,
-                          title: item.label,
-                          icon: item.selected,
-                          detailIcon: item.detail,
-                        ),
-                    ],
-                  );
-                  if (selected != null && context.mounted) context.go(selected);
-                },
-                animationDuration: reduceMotion
-                    ? Duration.zero
-                    : const Duration(milliseconds: 200),
-                labelBehavior:
-                    NavigationDestinationLabelBehavior.onlyShowSelected,
-                destinations: [
-                  for (final item in mobileDestinations)
-                    NavigationDestination(
-                      icon: AdminMenuIcon(
-                        icon: item.icon,
-                        detail: item.detail,
-                        foregroundColor: colors.onSurface,
-                      ),
-                      selectedIcon: AdminMenuIcon(
-                        icon: item.selected,
-                        detail: item.detail,
-                        selected: true,
-                        foregroundColor: colors.onSurface,
-                      ),
-                      label: item.label,
-                    ),
-                  const NavigationDestination(
-                    icon: Icon(Icons.apps_outlined),
-                    selectedIcon: Icon(Icons.apps_rounded),
-                    label: 'Más',
-                  ),
-                ],
               ),
       ),
     );
   }
+}
+
+String _defaultShellTitle(String path) {
+  if (path == '/change-password') return 'Cambiar contraseña';
+  for (final item in AdminShell.destinations) {
+    if (path == item.path) return item.label;
+    if (path.startsWith('${item.path}/')) {
+      return item.path == '/invoices'
+          ? 'Detalle de factura'
+          : 'Detalle de deuda';
+    }
+  }
+  return 'Administración';
 }
 
 enum _AccountAction { password, logout }

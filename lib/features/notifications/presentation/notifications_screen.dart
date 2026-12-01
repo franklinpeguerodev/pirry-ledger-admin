@@ -1,14 +1,13 @@
-import '../../../shared/widgets/refreshable_body.dart';
-
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'notification_format.dart';
-
+import '../../../shared/widgets/modal_transition.dart';
+import '../../../shared/widgets/refreshable_body.dart';
 import '../notification_providers.dart';
 import 'email_queue_screen.dart';
+import 'notification_format.dart';
 
 Future<void> showNotificationsModal(
   BuildContext context,
@@ -17,9 +16,7 @@ Future<void> showNotificationsModal(
   barrierDismissible: true,
   barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
   barrierColor: Colors.black.withValues(alpha: .55),
-  transitionDuration: MediaQuery.disableAnimationsOf(context)
-      ? Duration.zero
-      : const Duration(milliseconds: 180),
+  transitionDuration: adminModalTransitionDuration(context),
   pageBuilder: (context, animation, secondaryAnimation) => SafeArea(
     child: LayoutBuilder(
       builder: (context, constraints) => Dialog(
@@ -38,19 +35,7 @@ Future<void> showNotificationsModal(
       ),
     ),
   ),
-  transitionBuilder: (context, animation, secondaryAnimation, child) {
-    final curve = CurvedAnimation(
-      parent: animation,
-      curve: Curves.easeOutCubic,
-    );
-    return FadeTransition(
-      opacity: curve,
-      child: ScaleTransition(
-        scale: Tween<double>(begin: .96, end: 1).animate(curve),
-        child: child,
-      ),
-    );
-  },
+  transitionBuilder: adminModalTransition,
 );
 
 class NotificationsScreen extends StatelessWidget {

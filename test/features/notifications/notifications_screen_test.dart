@@ -59,7 +59,11 @@ class Repository extends Fake implements NotificationsRepository {
   }
 }
 
-Widget app(Repository repository, Widget child) => ProviderScope(
+Widget app(
+  Repository repository,
+  Widget child, {
+  bool disableAnimations = false,
+}) => ProviderScope(
   overrides: [
     notificationsRepositoryProvider.overrideWithValue(repository),
     notificationInboxProvider.overrideWith(
@@ -69,8 +73,18 @@ Widget app(Repository repository, Widget child) => ProviderScope(
       (ref) => ref.watch(notificationsRepositoryProvider).emailPreference(),
     ),
   ],
-  child: MaterialApp(home: Scaffold(body: child)),
+  child: MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(disableAnimations: disableAnimations),
+      child: child!,
+    ),
+    home: Scaffold(body: child),
+  ),
 );
+
+TextButton _paginationButton(WidgetTester tester, String label) =>
+    tester.widget(find.widgetWithText(TextButton, label));
 
 void main() {
   testWidgets(
@@ -156,10 +170,17 @@ void main() {
     final repository = Repository();
     await tester.pumpWidget(app(repository, const EmailQueueScreen()));
     await tester.pumpAndSettle();
+    expect(find.text('Página 1 · 51 correos'), findsOneWidget);
+    expect(find.text('Sin correos para estos filtros.'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNotNull);
     await tester.ensureVisible(find.text('Siguiente'));
     await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
     expect(repository.queries.last.offset, 50);
+    expect(find.text('Página 2 · 51 correos'), findsOneWidget);
+    expect(_paginationButton(tester, 'Anterior').onPressed, isNotNull);
+    expect(_paginationButton(tester, 'Siguiente').onPressed, isNull);
     final selector = find.byType(DropdownButtonFormField<EmailQueueStatus>);
     await tester.ensureVisible(selector);
     await tester.tap(selector);
@@ -168,6 +189,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.queries.last.offset, 0);
     expect(repository.queries.last.status, EmailQueueStatus.failed);
+    expect(find.text('Página 1 · 51 correos'), findsOneWidget);
   });
   testWidgets('La campana abre un modal con pestañas y permite cerrarlo', (
     tester,
@@ -207,4 +229,75 @@ void main() {
     expect(find.byType(NotificationsScreen), findsNothing);
     expect(find.text('Abrir bandeja'), findsOneWidget);
   });
+
+  for (final closeModal in [
+    ('Atrás', (WidgetTester tester) => tester.binding.handlePopRoute()),
+    ('toque fuera', (WidgetTester tester) => tester.tapAt(const Offset(5, 5))),
+  ]) {
+    testWidgets(
+      'Cerrar notificaciones con ${closeModal.$1} conserva la pantalla anterior',
+      (tester) async {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = Repository();
+        await tester.pumpWidget(
+          app(
+            repository,
+            Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showNotificationsModal(context),
+                child: const Text('Abrir bandeja'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Abrir bandeja'));
+        await tester.pumpAndSettle();
+        expect(find.byType(NotificationsScreen), findsOneWidget);
+        await closeModal.$2(tester);
+        await tester.pumpAndSettle();
+        expect(find.byType(NotificationsScreen), findsNothing);
+        expect(find.text('Abrir bandeja'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets(
+    'Notificaciones conserva sus tres pestañas con movimiento reducido',
+    (tester) async {
+      tester.view.physicalSize = const Size(1200, 2220);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final repository = Repository();
+      await tester.pumpWidget(
+        app(
+          repository,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showNotificationsModal(context),
+              child: const Text('Abrir bandeja'),
+            ),
+          ),
+          disableAnimations: true,
+        ),
+      );
+      await tester.tap(find.text('Abrir bandeja'));
+      await tester.pump();
+      expect(find.byType(NotificationsScreen), findsOneWidget);
+      await tester.tap(find.text('Correo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Correo de notificaciones'), findsOneWidget);
+      await tester.tap(find.text('Envíos'));
+      await tester.pumpAndSettle();
+      expect(find.text('Estado del envío'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byType(NotificationsScreen), findsNothing);
+      expect(find.text('Abrir bandeja'), findsOneWidget);
+    },
+  );
 }

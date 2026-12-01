@@ -5,6 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
+import '../../../shared/widgets/confirmation_dialog.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
+import '../../branches/presentation/widgets/branch_selector.dart';
 import '../../notifications/notification_providers.dart';
 import '../../notifications/presentation/notification_format.dart';
 import '../../reports/data/report_result.dart';
@@ -36,26 +39,14 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
 
   Future<void> _change(BusinessDay day) async {
     if (_saving) return;
-    final confirmed = await showDialog<bool>(
+    final confirmed = await showConfirmationDialog(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(day.isOpen ? 'Cerrar jornada' : 'Reabrir jornada'),
-        content: Text(
-          day.isOpen
-              ? 'Se guardará el cierre de la jornada ${day.businessDate}.'
-              : 'Se reabrirá la jornada ${day.businessDate}. Su cierre anterior seguirá visible como copia informativa.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
+      title: day.isOpen ? 'Cerrar jornada' : 'Reabrir jornada',
+      content: day.isOpen
+          ? 'Se guardará el cierre de la jornada ${day.businessDate}.'
+          : 'Se reabrirá la jornada ${day.businessDate}. Su cierre anterior seguirá visible como copia informativa.',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
     );
     if (!mounted || confirmed != true) return;
     setState(() {
@@ -103,54 +94,35 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
   @override
   Widget build(BuildContext context) {
     final branches = ref.watch(reportBranchesProvider);
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Jornadas'),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar jornada',
-            onPressed: _branchId == null || _saving ? null : _load,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+    return AdminShellPage(
+      title: 'Jornadas',
+      actions: [
+        IconButton(
+          tooltip: 'Actualizar jornada',
+          onPressed: _branchId == null || _saving ? null : _load,
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
       body: RefreshableBody(
         onRefresh: _refresh,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            branches.when(
-              data: (items) => DropdownButtonFormField<String>(
-                initialValue: _branchId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Sucursal'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Seleccionar sucursal'),
-                  ),
-                  for (final branch in items.where((branch) => !branch.isAll))
-                    DropdownMenuItem(
-                      value: branch.id,
-                      child: Text(branch.name),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) {
-                        setState(() => _branchId = value);
-                        if (value == null) {
-                          setState(() => _day = null);
-                        } else {
-                          _load();
-                        }
-                      },
-              ),
-              loading: () => const LinearProgressIndicator(),
-              error: (error, stack) => TextButton(
-                onPressed: () => ref.invalidate(reportBranchesProvider),
-                child: const Text('Reintentar carga de sucursales'),
-              ),
+            BranchSelector(
+              branches: branches,
+              branchId: _branchId,
+              emptyOptionLabel: 'Seleccionar sucursal',
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      setState(() => _branchId = value);
+                      if (value == null) {
+                        setState(() => _day = null);
+                      } else {
+                        _load();
+                      }
+                    },
+              onRetry: () => ref.invalidate(reportBranchesProvider),
             ),
             const SizedBox(height: 20),
             if (_day == null)

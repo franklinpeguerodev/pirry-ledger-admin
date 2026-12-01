@@ -2,6 +2,7 @@ import '../../../shared/widgets/refreshable_body.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
@@ -118,8 +119,8 @@ class _BranchesScreenState extends ConsumerState<BranchesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Sucursales')),
+    return AdminShellPage(
+      title: 'Sucursales',
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         icon: const Icon(Icons.add_business_rounded),

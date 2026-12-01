@@ -1,4 +1,6 @@
+import '../../../core/theme/app_formatters.dart';
 import '../../../shared/widgets/refreshable_body.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -564,28 +566,15 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
         )
         .toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Productos'),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton.tonalIcon(
-              onPressed: _manageCategories,
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(context)
-                    .colorScheme
-                    .secondaryContainer,
-                foregroundColor: Theme.of(context)
-                    .colorScheme
-                    .onSecondaryContainer,
-              ),
-              icon: const Icon(Icons.account_tree_outlined, size: 18),
-              label: const Text('Categorías'),
-            ),
-          ),
-        ],
-      ),
+    return AdminShellPage(
+      title: 'Productos',
+      actions: [
+        IconButton(
+          tooltip: 'Categorías',
+          onPressed: _manageCategories,
+          icon: const Icon(Icons.account_tree_outlined),
+        ),
+      ],
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _createOrEdit(),
         icon: const Icon(Icons.add_circle_outline_rounded),
@@ -758,7 +747,7 @@ class _ProductCard extends StatelessWidget {
                         Text(description, style: theme.textTheme.bodyMedium),
                       const SizedBox(height: 4),
                       Text(
-                        'RD\$ ${product.price.toStringAsFixed(2)}',
+                        formatMoney(product.price),
                         style: theme.textTheme.titleMedium?.copyWith(
                           color: colors.primary,
                           fontFeatures: const [FontFeature.tabularFigures()],

@@ -4,11 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell_header.dart';
 
-import 'package:pirry_ledger_core/core/http/api_exception.dart';
-import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
+import 'package:pirry_ledger_admin/features/branches/data/branch_models.dart';
 import 'package:pirry_ledger_admin/features/users/data/user_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
+import 'package:pirry_ledger_admin/core/widgets/status_chip.dart';
+import 'package:pirry_ledger_admin/core/theme/app_tokens.dart';
+import 'package:pirry_ledger_core/core/http/api_exception.dart';
+import 'package:pirry_ledger_core/features/auth/presentation/auth_controller.dart';
 
 class UsersScreen extends ConsumerStatefulWidget {
   const UsersScreen({super.key});
@@ -110,20 +116,21 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
   }
 
+  Future<List<Branch>> _loadBranchOptions() async {
+    try {
+      return await ref.read(branchesRepositoryProvider).list();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<void> _createUser() async {
     final nameCtrl = TextEditingController();
     final emailCtrl = TextEditingController();
     final passCtrl = TextEditingController();
     String? branchId;
-    List<BranchOption> branches = [];
-    try {
-      final raw = await ref.read(apiClientProvider).get('/api/admin/branches');
-      branches = (raw as List<dynamic>)
-          .map((e) => BranchOption.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {}
+    final branches = await _loadBranchOptions();
     if (!mounted) return;
-    // Branch import
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -214,13 +221,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   }
 
   Future<void> _assignBranch(ListedUser user) async {
-    List<BranchOption> branches = [];
-    try {
-      final raw = await ref.read(apiClientProvider).get('/api/admin/branches');
-      branches = (raw as List<dynamic>)
-          .map((e) => BranchOption.fromJson(e as Map<String, dynamic>))
-          .toList();
-    } catch (_) {}
+    final branches = await _loadBranchOptions();
     if (!mounted) return;
     String? selected;
     final ok = await showDialog<bool>(
@@ -265,24 +266,12 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   }
 
   Future<void> _forceReset(ListedUser user) async {
-    final confirm = await showDialog<bool>(
+    final confirm = await showConfirmationDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Forzar restablecimiento'),
-        content: Text(
-          'Forzar restablecimiento de contrasena para ${user.name}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmar'),
-          ),
-        ],
-      ),
+      title: 'Forzar restablecimiento',
+      content: 'Forzar restablecimiento de contrasena para ${user.name}?',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
     );
     if (confirm != true) return;
     try {
@@ -303,8 +292,8 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Usuarios')),
+    return AdminShellPage(
+      title: 'Usuarios',
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _createUser,
         icon: const Icon(Icons.person_add_alt_1_rounded),
@@ -341,7 +330,7 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
                 child: ListView.separated(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
                   separatorBuilder: (context, index) =>
-                      const SizedBox(height: 8),
+                      const SizedBox(height: AppSpace.sm),
                   itemCount: _users.length,
                   itemBuilder: (ctx, i) {
                     final u = _users[i];
@@ -416,9 +405,6 @@ class _UserCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final statusColor = user.active
-        ? adminOnSuccessContainer
-        : colors.onErrorContainer;
     final role = switch (user.role) {
       'Administrator' => 'Administrador',
       'Standard' => 'Estándar',
@@ -428,45 +414,47 @@ class _UserCard extends StatelessWidget {
     final date = MaterialLocalizations.of(context)
         .formatCompactDate(user.createdAtUtc.toLocal());
 
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
+    return AppCard(
+      padding: EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [colors.surfaceContainerHigh, colors.primaryContainer],
-              ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.md,
+              AppSpace.sm,
+              AppSpace.sm,
+              AppSpace.sm,
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: colors.secondaryContainer,
-                    foregroundColor: colors.onSecondaryContainer,
-                    child: Icon(
-                      user.isAdministrator
-                          ? Icons.admin_panel_settings_outlined
-                          : Icons.person_outline_rounded,
-                    ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: colors.surfaceContainerHigh,
+                  foregroundColor: colors.onSurface,
+                  child: Icon(
+                    user.isAdministrator
+                        ? Icons.admin_panel_settings_outlined
+                        : Icons.person_outline_rounded,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      user.name.isEmpty ? 'Sin nombre' : user.name,
-                      style: theme.textTheme.titleMedium,
-                    ),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    user.name.isEmpty ? 'Sin nombre' : user.name,
+                    style: theme.textTheme.titleMedium,
                   ),
-                  actions,
-                ],
-              ),
+                ),
+                actions,
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.md,
+              0,
+              AppSpace.md,
+              AppSpace.md,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -474,26 +462,22 @@ class _UserCard extends StatelessWidget {
                   user.email.isEmpty ? 'Sin correo electrónico' : user.email,
                   style: theme.textTheme.bodyMedium,
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: AppSpace.xs),
                 Text('Fecha de alta: $date', style: theme.textTheme.bodyMedium),
-                const SizedBox(height: 8),
+                const SizedBox(height: AppSpace.sm),
                 Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+                  spacing: AppSpace.sm,
+                  runSpacing: AppSpace.sm,
                   children: [
-                    Chip(label: Text(role)),
-                    Chip(
-                      avatar: Icon(
-                        user.active
-                            ? Icons.check_circle_outline
-                            : Icons.block_rounded,
-                        color: statusColor,
-                      ),
-                      label: Text(user.active ? 'Activo' : 'Inactivo'),
-                      labelStyle: TextStyle(color: statusColor),
-                      backgroundColor: user.active
-                          ? adminSuccessContainer
-                          : colors.errorContainer,
+                    StatusChip(label: role, tone: AppStatusTone.info),
+                    StatusChip(
+                      label: user.active ? 'Activo' : 'Inactivo',
+                      tone: user.active
+                          ? AppStatusTone.success
+                          : AppStatusTone.danger,
+                      icon: user.active
+                          ? Icons.check_circle_outline
+                          : Icons.block_rounded,
                     ),
                   ],
                 ),
@@ -504,16 +488,4 @@ class _UserCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class BranchOption {
-  const BranchOption({required this.id, required this.name});
-
-  factory BranchOption.fromJson(Map<String, dynamic> json) => BranchOption(
-    id: json['id'] as String,
-    name: json['name'] as String? ?? '',
-  );
-
-  final String id;
-  final String name;
 }

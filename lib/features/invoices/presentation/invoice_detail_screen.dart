@@ -4,12 +4,21 @@ import '../../../shared/widgets/refreshable_body.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/widget_previews.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_admin/features/invoices/data/invoice_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 
+import '../../../core/theme/app_formatters.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/hero_metric_card.dart';
+import '../../../core/widgets/status_chip.dart';
+import '../../../shared/widgets/shell/admin_shell_header.dart';
 import 'invoice_action_dialog.dart';
+import 'invoice_status.dart';
 import 'payment_record_card.dart';
 import '../../../shared/widgets/user_reference.dart';
 import '../../notifications/presentation/notification_format.dart';
@@ -168,189 +177,473 @@ class _InvoiceDetailScreenState extends ConsumerState<InvoiceDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final invoice = _invoice;
+    final router = GoRouter.maybeOf(context);
+    return Theme(
+      data: pirryDesignTheme,
+      child: AdminShellPage(
+        title: invoice == null
+            ? 'Factura'
+            : 'Factura ${invoice.id.length > 8 ? invoice.id.substring(0, 8) : invoice.id}',
+        leading: IconButton(
+          tooltip: 'Volver',
+          onPressed: () {
+            if (router == null) {
+              Navigator.maybePop(context);
+            } else if (router.canPop()) {
+              router.pop();
+            } else {
+              router.go('/invoices');
+            }
+          },
+          icon: const Icon(Icons.arrow_back_rounded),
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Actualizar factura',
+            onPressed: _load,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
+        body: SafeArea(
+          child: _InvoiceDetailLayout(
+            onRefresh: _load,
+            child: _buildContent(invoice),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContent(Invoice? invoice) {
     if (_loading) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Factura')),
-        body: RefreshableBody(
-          onRefresh: _load,
-          child: const RefreshPlaceholder(
-            child: Center(child: CircularProgressIndicator()),
+      return Semantics(
+        label: 'Cargando factura',
+        liveRegion: true,
+        child: const ExcludeSemantics(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: AppSpace.md,
+            children: [
+              AppCard(child: SizedBox(height: 128)),
+              AppCard(child: SizedBox(height: 100)),
+              AppCard(child: SizedBox(height: 32)),
+            ],
           ),
         ),
       );
     }
-    if (_error != null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Factura')),
-        body: RefreshableBody(
-          onRefresh: _load,
-          child: RefreshPlaceholder(
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(_error!),
-                  FilledButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
-                  ),
+    final error = _error;
+    final retry = error == null
+        ? null
+        : AppCard(
+            child: Column(
+              spacing: AppSpace.xs,
+              children: [
+                Semantics(liveRegion: true, child: Text(error)),
+                OutlinedButton(
+                  onPressed: _load,
+                  child: const Text('Reintentar'),
+                ),
+              ],
+            ),
+          );
+    if (invoice == null) return retry ?? const SizedBox.shrink();
+
+    return _InvoiceDetailContent(
+      invoice: invoice,
+      retry: retry,
+      onShowEdits: _showEdits,
+      actions: [
+        if (invoice.state == 'PendingVerification') ...[
+          FilledButton(
+            onPressed: _confirming ? null : _confirm,
+            child: Semantics(
+              liveRegion: _confirming,
+              child: IndexedStack(
+                alignment: Alignment.center,
+                index: _confirming ? 1 : 0,
+                children: const [
+                  Text('Confirmar transferencia'),
+                  Text('Confirmando…'),
                 ],
               ),
             ),
           ),
-        ),
-      );
-    }
-    final inv = _invoice!;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final amountStyle = theme.textTheme.bodyMedium?.copyWith(
-      fontFeatures: const [FontFeature.tabularFigures()],
-      fontWeight: FontWeight.w700,
+          OutlinedButton(
+            onPressed: _confirming ? null : _reject,
+            child: const Text('Rechazar transferencia'),
+          ),
+        ],
+        if (invoice.state == 'InDebt')
+          FilledButton(
+            onPressed: _debtPayment,
+            child: const Text('Registrar abono'),
+          ),
+        if (invoice.state == 'Paid' || invoice.state == 'InDebt')
+          OutlinedButton(
+            onPressed: _reviewCancellation,
+            child: const Text('Revisar anulación'),
+          ),
+      ],
     );
-    return Scaffold(
-      appBar: AppBar(title: Text('Factura ${inv.id.substring(0, 8)}')),
-      body: RefreshableBody(
-        onRefresh: _load,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Card(
-                margin: EdgeInsets.zero,
-                color: colors.surfaceContainerHigh,
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Total de la factura',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: colors.onSurfaceVariant,
-                        ),
-                      ),
-                      Text(
-                        '\$${inv.total.toStringAsFixed(2)}',
-                        style: Theme.of(context).textTheme.headlineMedium
-                            ?.copyWith(
-                              color: colors.onSurface,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                              fontWeight: FontWeight.w800,
-                            ),
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 20,
-                        runSpacing: 8,
-                        children: [
-                          Text(
-                            'Pagado: \$${inv.paidAmount.toStringAsFixed(2)}',
-                            style: amountStyle,
-                          ),
-                          Text(
-                            'Saldo: \$${inv.balance.toStringAsFixed(2)}',
-                            style: amountStyle,
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: AnimatedSwitcher(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 180),
-                  child: Chip(
-                    key: ValueKey(inv.state),
-                    avatar: const Icon(Icons.receipt_long_outlined),
-                    label: Text(inv.state),
-                  ),
-                ),
-              ),
-              Text(
-                'Emisor: ${inv.issuedByUserName?.isNotEmpty == true ? inv.issuedByUserName : inv.issuedByUserId ?? 'No disponible'}',
-              ),
-              if (inv.issuedByUserId != null)
-                SelectableText(
-                  'Identificador del emisor: ${inv.issuedByUserId}',
-                ),
-              SelectableText(
-                'Jornada asociada: ${inv.businessDayId ?? 'Sin jornada asociada'}',
-              ),
-              const SizedBox(height: 12),
-              if (inv.debtorName != null) Text('Deudor: ${inv.debtorName}'),
-              const SizedBox(height: 16),
-              Text('Productos', style: Theme.of(context).textTheme.titleMedium),
-              for (final item in inv.items)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.lunch_dining_outlined),
-                    title: Text(item.name),
-                    subtitle: Text('Cantidad: ${item.quantity}'),
-                    trailing: Text(
-                      '\$${item.lineTotal.toStringAsFixed(2)}',
-                      style: amountStyle,
-                    ),
-                  ),
-                ),
-              const SizedBox(height: 16),
-              Text('Pagos', style: Theme.of(context).textTheme.titleMedium),
-              if (inv.payments.isEmpty) const Text('Sin pagos registrados.'),
-              for (final payment in inv.payments)
-                PaymentRecordCard(payment: payment),
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (inv.state == 'PendingVerification') ...[
-                    FilledButton(
-                      onPressed: _confirming ? null : _confirm,
-                      child: Semantics(
-                        liveRegion: _confirming,
-                        child: IndexedStack(
-                          alignment: Alignment.center,
-                          index: _confirming ? 1 : 0,
-                          children: const [
-                            Text('Confirmar transferencia'),
-                            Text('Confirmando…'),
-                          ],
-                        ),
-                      ),
-                    ),
-                    OutlinedButton(
-                      onPressed: _confirming ? null : _reject,
-                      child: const Text('Rechazar transferencia'),
-                    ),
-                  ],
-                  if (inv.state == 'InDebt')
-                    FilledButton(
-                      onPressed: _debtPayment,
-                      child: const Text('Registrar abono'),
-                    ),
-                  if (inv.state == 'Paid' || inv.state == 'InDebt')
-                    OutlinedButton(
-                      onPressed: _reviewCancellation,
-                      child: const Text('Revisar anulación'),
-                    ),
-                  TextButton(
-                    onPressed: _showEdits,
-                    child: const Text('Historial de ediciones'),
-                  ),
-                ],
-              ),
-            ],
+  }
+}
+
+class _InvoiceDetailLayout extends StatelessWidget {
+  const _InvoiceDetailLayout({required this.onRefresh, required this.child});
+
+  final Future<void> Function() onRefresh;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: RefreshableBody(
+          onRefresh: onRefresh,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              AppSpace.md,
+              AppSpace.screen,
+              AppSpace.lg,
+            ),
+            child: child,
           ),
         ),
       ),
     );
   }
 }
+
+class _InvoiceDetailContent extends StatelessWidget {
+  const _InvoiceDetailContent({
+    required this.invoice,
+    required this.onShowEdits,
+    this.actions = const [],
+    this.retry,
+  });
+
+  final Invoice invoice;
+  final VoidCallback onShowEdits;
+  final List<Widget> actions;
+  final Widget? retry;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final status = InvoiceStatus.fromState(invoice.state);
+    final issuer = invoice.issuedByUserName;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.md,
+      children: [
+        if (retry case final retry?) retry,
+        HeroMetricCard(
+          title: 'Total de la factura',
+          amount: formatMoney(invoice.total),
+          details: LayoutBuilder(
+            builder: (context, constraints) {
+              final scale =
+                  MediaQuery.textScalerOf(context).scale(AppType.bodySize) /
+                  AppType.bodySize;
+              final stacked = constraints.maxWidth < 224 * scale;
+              return Flex(
+                direction: stacked ? Axis.vertical : Axis.horizontal,
+                crossAxisAlignment: stacked
+                    ? CrossAxisAlignment.stretch
+                    : CrossAxisAlignment.start,
+                spacing: AppSpace.xs,
+                children: [
+                  for (final (label, amount) in [
+                    ('Pagado', invoice.paidAmount),
+                    ('Saldo', invoice.balance),
+                  ])
+                    if (stacked)
+                      _InvoiceAmount(label: label, amount: amount)
+                    else
+                      Expanded(
+                        child: _InvoiceAmount(label: label, amount: amount),
+                      ),
+                ],
+              );
+            },
+          ),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? AppMotion.disabled
+                : AppMotion.stateChange,
+            switchInCurve: AppMotion.easing,
+            child: StatusChip(
+              key: ValueKey(invoice.state),
+              label: status?.label ?? 'Estado no disponible',
+              tone: status == InvoiceStatus.notDelivered
+                  ? AppStatusTone.warning
+                  : status?.tone ?? AppStatusTone.info,
+              icon: Icons.description_outlined,
+            ),
+          ),
+        ),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: AppSpace.sm,
+            children: [
+              _InvoiceField(
+                label: 'Emisor',
+                value: issuer != null && issuer.trim().isNotEmpty
+                    ? issuer
+                    : invoice.issuedByUserId ?? 'No disponible',
+              ),
+              if (invoice.issuedByUserId case final id?)
+                _InvoiceField(label: 'Identificador del emisor', value: id),
+              _InvoiceField(
+                label: 'Jornada asociada',
+                value: invoice.businessDayId ?? 'Sin jornada asociada',
+              ),
+              if (invoice.debtorName case final debtor?)
+                _InvoiceField(label: 'Deudor', value: debtor),
+            ],
+          ),
+        ),
+        _InvoiceSection(
+          title: 'Productos',
+          children: [
+            for (final item in invoice.items) _InvoiceProduct(item: item),
+            if (invoice.items.isEmpty)
+              const AppCard(child: Text('Sin productos registrados.')),
+          ],
+        ),
+        _InvoiceSection(
+          title: 'Pagos',
+          children: [
+            for (final payment in invoice.payments)
+              PaymentRecordCard(payment: payment),
+            if (invoice.payments.isEmpty)
+              AppCard(
+                child: Row(
+                  spacing: AppSpace.sm,
+                  children: [
+                    const _InvoiceIcon(Icons.account_balance_wallet_outlined),
+                    Expanded(
+                      child: Text(
+                        'Sin pagos registrados.',
+                        style: text.bodyMedium?.copyWith(
+                          color: AppColors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        if (actions.isNotEmpty)
+          Wrap(
+            spacing: AppSpace.xs,
+            runSpacing: AppSpace.xs,
+            children: actions,
+          ),
+        FilledButton.tonalIcon(
+          onPressed: onShowEdits,
+          style: FilledButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            foregroundColor: AppColors.danger,
+            minimumSize: const Size(AppSize.touchTarget, AppSize.primaryButton),
+            textStyle: text.titleMedium,
+            shape: const StadiumBorder(),
+          ),
+          icon: const Icon(Icons.history_rounded),
+          label: const Text('Historial de ediciones'),
+        ),
+      ],
+    );
+  }
+}
+
+class _InvoiceAmount extends StatelessWidget {
+  const _InvoiceAmount({required this.label, required this.amount});
+
+  final String label;
+  final double amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: AppColors.brandPanelInset,
+        borderRadius: BorderRadius.all(Radius.circular(AppRadius.md)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.xs,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: text.bodyMedium),
+            Text(
+              formatMoney(amount),
+              style: text.titleMedium?.copyWith(
+                fontFeatures: AppType.amount.fontFeatures,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _InvoiceField extends StatelessWidget {
+  const _InvoiceField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: AppSpace.xxs,
+      children: [
+        Text(
+          label,
+          style: text.bodyMedium?.copyWith(color: AppColors.onSurfaceVariant),
+        ),
+        SelectableText(value, style: text.titleMedium),
+      ],
+    );
+  }
+}
+
+class _InvoiceSection extends StatelessWidget {
+  const _InvoiceSection({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.sm,
+    children: [
+      Semantics(
+        header: true,
+        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+      ),
+      ...children,
+    ],
+  );
+}
+
+class _InvoiceProduct extends StatelessWidget {
+  const _InvoiceProduct({required this.item});
+
+  final InvoiceItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final amount = Text(
+      formatMoney(item.lineTotal),
+      style: text.titleMedium?.copyWith(
+        fontFeatures: AppType.amount.fontFeatures,
+      ),
+    );
+    return AppCard(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scale =
+              MediaQuery.textScalerOf(context).scale(AppType.bodySize) /
+              AppType.bodySize;
+          final inline = constraints.maxWidth >= 252 * scale;
+          return Row(
+            spacing: AppSpace.sm,
+            children: [
+              const _InvoiceIcon(Icons.lunch_dining_outlined),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: AppSpace.xxs,
+                  children: [
+                    Text(item.name, style: text.titleMedium),
+                    Text(
+                      'Cantidad: ${item.quantity}',
+                      style: text.bodyMedium?.copyWith(
+                        color: AppColors.onSurfaceVariant,
+                      ),
+                    ),
+                    if (!inline) amount,
+                  ],
+                ),
+              ),
+              if (inline) Flexible(child: amount),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _InvoiceIcon extends StatelessWidget {
+  const _InvoiceIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => CircleAvatar(
+    radius: AppSize.touchTarget / 2,
+    backgroundColor: AppColors.surfaceHighest,
+    foregroundColor: AppColors.danger,
+    child: Icon(icon),
+  );
+}
+
+@Preview(group: 'Facturas', name: 'Detalle', size: Size(390, 860))
+@Preview(group: 'Facturas', name: 'Detalle en tablet', size: Size(800, 1080))
+Widget invoiceDetailPreview() => MaterialApp(
+  theme: pirryDesignTheme,
+  home: Scaffold(
+    body: _InvoiceDetailLayout(
+      onRefresh: () async {},
+      child: _InvoiceDetailContent(
+        invoice: Invoice(
+          id: '0a7cdfc2',
+          issuedByUserName: 'standard',
+          issuedByUserId: '270eba6f-8905-4e13-b909-4e45dfcf9abd',
+          businessDayId: '11d4aeb5-f8a5-4b4e-b227-c63170d9653c',
+          state: 'NotDelivered',
+          isDelivery: true,
+          branchId: 'sucursal',
+          branchName: 'Sucursal',
+          branchAddress: '',
+          issuedAtUtc: DateTime.utc(2026, 12, 1),
+          total: 1500,
+          paidAmount: 0,
+          balance: 1500,
+          items: const [
+            InvoiceItem(
+              id: 'producto',
+              name: 'La Pirry burger',
+              unitPrice: 300,
+              quantity: 5,
+              lineTotal: 1500,
+            ),
+          ],
+          payments: const [],
+        ),
+        onShowEdits: () {},
+      ),
+    ),
+  ),
+);

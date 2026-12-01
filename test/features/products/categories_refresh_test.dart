@@ -9,9 +9,11 @@ import 'package:pirry_ledger_admin/features/products/data/products_repository.da
 import 'package:pirry_ledger_admin/features/products/presentation/product_categories_screen.dart';
 import 'package:pirry_ledger_admin/features/products/presentation/products_screen.dart';
 import 'package:pirry_ledger_admin/providers.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
 
 class CatalogoSimulado extends Fake implements ProductsRepository {
   List<ProductCategory> categories = [];
+  List<Product> products = [];
   int reads = 0;
   bool failSave = false;
   bool failRead = false;
@@ -57,7 +59,7 @@ class CatalogoSimulado extends Fake implements ProductsRepository {
   }
 
   @override
-  Future<List<Product>> list() async => [];
+  Future<List<Product>> list() async => List.of(products);
 }
 
 Future<void> pull(WidgetTester tester) async {
@@ -69,6 +71,31 @@ Widget categoryApp(CatalogoSimulado repository) =>
     MaterialApp(home: ProductCategoriesScreen(repository: repository));
 
 void main() {
+  testWidgets(
+    'La tarjeta de producto muestra el precio con separador de miles',
+    (tester) async {
+      final repository = CatalogoSimulado()
+        ..products = [
+          const Product(
+            id: 'producto',
+            name: 'Combo familiar',
+            price: 1500,
+            isActive: true,
+          ),
+        ];
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [productsRepositoryProvider.overrideWithValue(repository)],
+          child: const MaterialApp(home: ProductsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Combo familiar'), findsOneWidget);
+      expect(find.text(r'RD$ 1,500.00'), findsOneWidget);
+    },
+  );
+
   for (final size in [
     const Size(390, 844),
     const Size(800, 1280),
@@ -95,6 +122,46 @@ void main() {
       expect(find.text('Hamburguesas'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+  }
+
+  for (final size in [
+    const Size(360, 800),
+    const Size(800, 1280),
+    const Size(1280, 800),
+  ]) {
+    testWidgets(
+      'La tarjeta de categoría y su acción caben con texto grande en $size',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final repository = CatalogoSimulado()
+          ..categories = [
+            const ProductCategory(
+              id: 'categoria',
+              name: 'Categoría de bebidas y acompañamientos especiales',
+              subcategories: [],
+            ),
+          ];
+        await tester.pumpWidget(
+          MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: categoryApp(repository),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(AppCard), findsOneWidget);
+        expect(
+          find.text('Categoría de bebidas y acompañamientos especiales'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.text('Nueva categoría'));
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets(
@@ -217,7 +284,7 @@ void main() {
       await tester.enterText(find.byType(TextFormField).last, 'Comida');
       await tester.tap(find.text('Guardar'));
       await tester.pumpAndSettle();
-      await tester.pageBack();
+      await tester.tap(find.byTooltip('Volver'));
       await tester.pumpAndSettle();
       expect(find.text('Producto de prueba'), findsOneWidget);
       final category = find.byType(DropdownButton<String>).first;

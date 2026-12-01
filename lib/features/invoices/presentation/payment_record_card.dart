@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/sales_card.dart';
+import '../../../core/theme/app_formatters.dart';
 import '../../../shared/widgets/user_reference.dart';
 import '../../notifications/presentation/notification_format.dart';
 import '../data/invoice_models.dart';
@@ -46,7 +46,7 @@ class PaymentRecordCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  formatReportMoney(payment.amount),
+                  formatMoney(payment.amount),
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
@@ -75,11 +75,9 @@ class PaymentRecordCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (payment.receivedAmount != null)
-                    Text(
-                      'Recibido: ${formatReportMoney(payment.receivedAmount!)}',
-                    ),
+                    Text('Recibido: ${formatMoney(payment.receivedAmount!)}'),
                   if (payment.changeAmount != null)
-                    Text('Cambio: ${formatReportMoney(payment.changeAmount!)}'),
+                    Text('Cambio: ${formatMoney(payment.changeAmount!)}'),
                   const SizedBox(height: 8),
                   Text(
                     'Registrado: ${notificationDate(payment.registeredAtUtc)}',
