@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../providers.dart';
+import '../../branches/presentation/branch_selector.dart';
 import '../../notifications/notification_providers.dart';
 import '../../notifications/presentation/notification_format.dart';
 import '../../reports/data/report_result.dart';
@@ -119,38 +120,21 @@ class _BusinessDaysScreenState extends ConsumerState<BusinessDaysScreen> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            branches.when(
-              data: (items) => DropdownButtonFormField<String>(
-                initialValue: _branchId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Sucursal'),
-                items: [
-                  const DropdownMenuItem(
-                    value: null,
-                    child: Text('Seleccionar sucursal'),
-                  ),
-                  for (final branch in items.where((branch) => !branch.isAll))
-                    DropdownMenuItem(
-                      value: branch.id,
-                      child: Text(branch.name),
-                    ),
-                ],
-                onChanged: _saving
-                    ? null
-                    : (value) {
-                        setState(() => _branchId = value);
-                        if (value == null) {
-                          setState(() => _day = null);
-                        } else {
-                          _load();
-                        }
-                      },
-              ),
-              loading: () => const LinearProgressIndicator(),
-              error: (error, stack) => TextButton(
-                onPressed: () => ref.invalidate(reportBranchesProvider),
-                child: const Text('Reintentar carga de sucursales'),
-              ),
+            BranchSelector(
+              branches: branches,
+              branchId: _branchId,
+              emptyOptionLabel: 'Seleccionar sucursal',
+              onChanged: _saving
+                  ? null
+                  : (value) {
+                      setState(() => _branchId = value);
+                      if (value == null) {
+                        setState(() => _day = null);
+                      } else {
+                        _load();
+                      }
+                    },
+              onRetry: () => ref.invalidate(reportBranchesProvider),
             ),
             const SizedBox(height: 20),
             if (_day == null)
