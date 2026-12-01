@@ -3,10 +3,11 @@ import 'reports_repository.dart';
 enum ReportValueFormat { number, money, percent, date, boolean, text }
 
 class ReportValue {
-  const ReportValue(this.label, this.value, this.format);
+  const ReportValue(this.label, this.value, this.format, {this.key});
   final String label;
   final Object value;
   final ReportValueFormat format;
+  final String? key;
 }
 
 class ReportEntry {
@@ -14,6 +15,15 @@ class ReportEntry {
   final String title;
   final List<ReportValue> values;
   final List<ReportEntry> rows;
+
+  num? number(String key) => reportNumber(values, key);
+}
+
+num? reportNumber(List<ReportValue> values, String key) {
+  for (final value in values) {
+    if (value.key == key && value.value is num) return value.value as num;
+  }
+  return null;
 }
 
 class ReportResult {
@@ -163,7 +173,12 @@ List<ReportValue> reportValues(Map<String, dynamic> json) => [
   for (final field in json.entries)
     if (field.value != null)
       if (_fields[field.key] case final definition?)
-        ReportValue(definition.$1, field.value as Object, definition.$2)
+        ReportValue(
+          definition.$1,
+          field.value as Object,
+          definition.$2,
+          key: field.key,
+        )
       else if (_groups[field.key] case final group?)
         ..._groupValues(group, field.value),
 ];
@@ -176,6 +191,7 @@ List<ReportValue> _groupValues(String group, dynamic value) {
         group.isEmpty ? item.label : '$group · ${item.label}',
         item.value,
         item.format,
+        key: item.key,
       ),
   ];
 }

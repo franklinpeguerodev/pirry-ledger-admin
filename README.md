@@ -331,6 +331,17 @@ permiten filtrar por nombres históricos exactos, uno por línea y respetando
 mayúsculas. Con productos seleccionados, los métodos de cobro pueden omitirse por
 contrato. Los totales globales y por sucursal se leen de la respuesta.
 
+El panel de Ventas responde cuánto vendió el negocio en jornadas cerradas y cómo
+se distribuyeron las ventas por sucursal. Destaca el total y las facturas del período. Muestra ventas
+semanales y, para rangos de hasta 62 días, ventas diarias acumuladas por sucursal.
+Al consultar un mes agrega seis meses de historial y compara con el mes anterior.
+Si el mes está en curso, la comparación usa los días transcurridos que existen en
+el mes anterior. Las gráficas de tiempo ofrecen **Ver valores** para consultar los
+importes exactos y los períodos sin registros. Cada tarjeta carga por separado y
+explica si necesita otro rango. El panel también muestra los cinco
+productos con mayor importe de venta en RD$ y, al consultar todos los productos, los métodos de
+cobro por sucursal.
+
 Deudas y cierres tienen páginas de 25, 50 o 100 registros y controles Anterior y
 Siguiente. Sus totales corresponden al filtro completo. Las transferencias pendientes
 conservan el saldo confirmado. Una jornada reabierta muestra su copia informativa y
@@ -339,6 +350,17 @@ se excluye de los totales cerrados.
 Para comprobarlo en el teléfono, abrir Reportes, seleccionar cada tipo y probar
 fechas, sucursales, agrupación, nombres históricos y paginación. Los errores presentan
 el mensaje del backend y permiten reintentar.
+
+Para revisar el rediseño, repetir el flujo en tablet vertical y horizontal. En
+**Ventas**, comprobar los importes contra **Ver valores** y **Totales del conjunto**,
+cambiar entre **Este mes** y **Mes anterior**, y seleccionar una sucursal y un producto.
+Confirmar que el total refleja el filtro y que **Cobros por método y sucursal** aparece
+al volver a **Todos los productos**. Revisar también el texto ampliado y el botón de
+actualizar con el filtro aplicado (RF-REP-02, RF-REP-03 y RF-REP-05).
+
+Verificación del rediseño el 1 de diciembre de 2026: el agente ejecutó
+`flutter analyze --no-pub` sin incidencias. La ejecución de las pruebas de Flutter
+y la revisión en tablet vertical y horizontal quedan pendientes.
 
 Verificación del agente del 27 de noviembre de 2026: 141 pruebas de Flutter aprobadas,
 con análisis sin incidencias, en la integración de reportes descrita arriba.
