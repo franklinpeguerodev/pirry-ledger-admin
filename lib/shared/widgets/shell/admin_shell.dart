@@ -192,8 +192,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             AdminMoreMenuItem(
               path: item.path,
               title: item.label,
-              icon: item.selected,
-              detailIcon: item.detail,
+              icon: item.icon,
             ),
         ],
       );

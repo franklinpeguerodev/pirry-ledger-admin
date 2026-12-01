@@ -248,16 +248,15 @@ de entrada accesibles, sin escribir ni enviar credenciales.
 | `/notifications` | Notificaciones | Campana del panel |
 | `/blocked` | Pantalla de bloqueo | Ruta registrada; hoy ningún flujo la abre (sección 14) |
 
-La barra móvil incluye Inicio, Facturas, Deudas, Reportes y Más. El menú Más conserva
-Usuarios, Productos, Sucursales, Jornadas y Permisos.
+La barra móvil incluye Inicio, Facturas, Deudas, Reportes y Más.
 
-Más abre un modal centrado con tarjetas de color, iconos y una descripción por
-sección. Agrupa Productos, Sucursales y Jornadas en **Tu negocio**, y Usuarios y
-Permisos en **Equipo y acceso**. Indica la sección actual, admite desplazarse con
-texto grande y permite cerrar el menú o volver al inicio desde su pie. La entrada
-respeta la preferencia de movimiento reducido.
+Más abre un modal centrado con filas de fondo neutro, iconos circulares y una
+descripción por sección. Agrupa Productos, Sucursales y Jornadas en **Tu negocio**,
+y Usuarios, Permisos y Auditoría en **Equipo y acceso**. La sección actual muestra
+«Estás aquí». La lista se desplaza entre el encabezado y el botón fijo **Volver al
+inicio**. La entrada respeta la preferencia de movimiento reducido.
 
-Las cinco opciones muestran una flecha de regreso. Cuando se abren desde el menú, la
+Las seis opciones muestran una flecha de regreso. Cuando se abren desde el menú, la
 flecha y Atrás de Android vuelven a Inicio. Si existe una operación anterior en el
 historial de navegación, se vuelve a ella. Cerrar el modal conserva la pantalla desde
 la que se abrió.
@@ -836,3 +835,9 @@ la sección 9.
   texto al 200 %, teclado, campana, perfil/cierre de sesión, Más y pantallas afectadas.
   Franklin ejecuta las pruebas completas y las verificaciones en dispositivo tras integrar
   el PR; esa evidencia sigue pendiente.
+- **1 de diciembre de 2026 (agente).** Se rediseñó Más opciones con filas neutras
+  y un botón fijo para regresar a Inicio. `flutter analyze --no-pub` terminó con
+  `No issues found! (ran in 7.8s)`. Franklin tiene pendiente ejecutar la prueba
+  del menú y comprobar en tablet vertical y horizontal el acceso a las seis
+  secciones, el cierre con Atrás y el regreso a Inicio. Desde 840 dp, los accesos
+  están disponibles en el rail y el modal se puede revisar en la vista previa.
