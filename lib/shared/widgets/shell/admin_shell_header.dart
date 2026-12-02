@@ -50,19 +50,25 @@ class AdminShellHeaderController extends ChangeNotifier {
 class AdminShellHeaderScope extends InheritedWidget {
   const AdminShellHeaderScope({
     required this.controller,
+    required this.onBack,
     required super.child,
     super.key,
   });
 
   final AdminShellHeaderController controller;
+  final VoidCallback onBack;
 
   static AdminShellHeaderController? maybeOf(BuildContext context) => context
       .dependOnInheritedWidgetOfExactType<AdminShellHeaderScope>()
       ?.controller;
 
+  static VoidCallback? backActionOf(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<AdminShellHeaderScope>()
+      ?.onBack;
+
   @override
   bool updateShouldNotify(AdminShellHeaderScope oldWidget) =>
-      controller != oldWidget.controller;
+      controller != oldWidget.controller || onBack != oldWidget.onBack;
 }
 
 class AdminShellPage extends StatefulWidget {

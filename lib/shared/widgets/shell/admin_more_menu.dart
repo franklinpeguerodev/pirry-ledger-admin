@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/widget_previews.dart';
 
+import '../../../core/theme/app_tokens.dart';
 import '../admin_theme.dart';
 import '../modal_transition.dart';
 
@@ -9,14 +10,14 @@ class AdminMoreMenuItem {
     required this.path,
     required this.title,
     required this.icon,
-    required this.detailIcon,
   });
+
   final String path;
   final String title;
   final IconData icon;
-  final IconData detailIcon;
 
   bool get isTeam => const ['/users', '/permissions', '/audit'].contains(path);
+
   String get description => switch (path) {
     '/users' => 'Equipo, roles y accesos',
     '/products' => 'Categorías, fotos y precios',
@@ -26,9 +27,10 @@ class AdminMoreMenuItem {
     '/audit' => 'Historial de cambios',
     _ => 'Administrar esta sección',
   };
+
   Color get accent => switch (path) {
     '/users' => const Color(0xFFBDA8FF),
-    '/products' => const Color(0xFFFF998B),
+    '/products' => AppColors.danger,
     '/branches' => const Color(0xFF8BBAFF),
     '/business-days' => const Color(0xFF79DBC1),
     '/permissions' => const Color(0xFFF0C879),
@@ -46,7 +48,7 @@ Future<String?> showAdminMoreMenu(
     context: context,
     barrierDismissible: true,
     barrierLabel: 'Cerrar menú de opciones',
-    barrierColor: Colors.black.withValues(alpha: .72),
+    barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .72),
     transitionDuration: adminModalTransitionDuration(context),
     pageBuilder: (context, animation, secondaryAnimation) => AdminMoreMenu(
       items: items,
@@ -66,6 +68,10 @@ class AdminMoreMenu extends StatelessWidget {
     required this.onClose,
     super.key,
   });
+
+  static const _maxWidth = 520.0;
+  static const _maxHeight = 820.0;
+
   final List<AdminMoreMenuItem> items;
   final String currentPath;
   final ValueChanged<String> onSelected;
@@ -75,147 +81,181 @@ class AdminMoreMenu extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final media = MediaQuery.of(context);
-    final availableHeight =
-        media.size.height -
-        media.viewInsets.vertical -
-        media.padding.vertical -
-        48;
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      backgroundColor: colors.surface,
-      surfaceTintColor: Colors.transparent,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: BorderSide(color: colors.outlineVariant),
-      ),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 520,
-          maxHeight: availableHeight.clamp(160, 740),
+    final text = theme.textTheme;
+
+    return SafeArea(
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.md,
+          vertical: AppSpace.sm,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(20, 20, 12, 20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    Color.alphaBlend(
-                      adminRed.withValues(alpha: .24),
-                      colors.surface,
-                    ),
-                    colors.surfaceContainerLow,
-                  ],
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.sheet)),
+        ),
+        constraints: const BoxConstraints(
+          maxWidth: _maxWidth,
+          maxHeight: _maxHeight,
+        ),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color.alphaBlend(
+                  AppColors.brandPanel.withValues(alpha: .20),
+                  AppColors.surface,
                 ),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: adminRed,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: const Icon(
-                          Icons.space_dashboard_rounded,
-                          color: Colors.white,
-                          size: 24,
+                AppColors.surface,
+              ],
+              stops: const [0, .19],
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.md,
+                  AppSpace.screen,
+                  AppSpace.md,
+                  AppSpace.sm,
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: AppSize.primaryButton,
+                      height: AppSize.primaryButton,
+                      decoration: const BoxDecoration(
+                        color: AppColors.brandPanel,
+                        borderRadius: BorderRadius.all(
+                          Radius.circular(AppRadius.md),
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
+                      child: const Icon(
+                        Icons.grid_view_rounded,
+                        color: Colors.white,
+                        size: AppSize.icon,
+                      ),
+                    ),
+                    const SizedBox(width: AppSpace.sm),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
                         child: Text(
                           'Más opciones',
-                          style: theme.textTheme.headlineSmall,
+                          style: text.headlineSmall?.merge(AppType.title),
                         ),
                       ),
-                      IconButton(
-                        onPressed: onClose,
-                        tooltip: 'Cerrar menú',
-                        icon: const Icon(Icons.close_rounded),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Todo para administrar tu negocio',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
                     ),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final team in [false, true])
-                      if (items.any((item) => item.isTeam == team)) ...[
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                          child: Row(
-                            children: [
-                              Icon(
-                                team
-                                    ? Icons.groups_outlined
-                                    : Icons.storefront_outlined,
-                                size: 18,
-                                color: colors.onSurfaceVariant,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  team ? 'Equipo y acceso' : 'Tu negocio',
-                                  style: theme.textTheme.titleSmall,
-                                ),
-                              ),
-                            ],
-                          ),
+                    const SizedBox(width: AppSpace.xs),
+                    IconButton(
+                      onPressed: onClose,
+                      tooltip: 'Cerrar menú',
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(AppSize.touchTarget),
+                        backgroundColor: colors.onSurface.withValues(
+                          alpha: .08,
                         ),
-                        for (final item in items.where(
-                          (item) => item.isTeam == team,
-                        )) ...[
-                          _MoreMenuTile(
-                            item: item,
-                            selected:
-                                currentPath == item.path ||
-                                currentPath.startsWith('${item.path}/'),
-                            onTap: () => onSelected(item.path),
-                          ),
-                          const SizedBox(height: 10),
-                        ],
-                        if (!team) const SizedBox(height: 10),
-                      ],
+                        foregroundColor: colors.onSurface,
+                      ),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
                   ],
                 ),
               ),
-            ),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              child: SizedBox(
-                width: double.infinity,
-                child: TextButton.icon(
-                  onPressed: () => onSelected('/home'),
-                  icon: const Icon(Icons.home_rounded),
-                  label: const Text('Volver al inicio'),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpace.md,
+                    0,
+                    AppSpace.md,
+                    AppSpace.xs,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Todo para administrar tu negocio',
+                        style: text.bodyMedium
+                            ?.merge(AppType.body)
+                            .copyWith(color: colors.onSurfaceVariant),
+                      ),
+                      for (final team in [false, true])
+                        if (items.any((item) => item.isTeam == team)) ...[
+                          SizedBox(height: team ? AppSpace.sm : AppSpace.lg),
+                          Semantics(
+                            header: true,
+                            child: Row(
+                              children: [
+                                Icon(
+                                  team
+                                      ? Icons.group_outlined
+                                      : Icons.storefront_outlined,
+                                  size: AppSpace.md,
+                                  color: colors.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: AppSpace.xs),
+                                Expanded(
+                                  child: Text(
+                                    team ? 'Equipo y acceso' : 'Tu negocio',
+                                    style: text.titleSmall?.copyWith(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          for (final item in items.where(
+                            (item) => item.isTeam == team,
+                          )) ...[
+                            const SizedBox(height: AppSpace.xs),
+                            _MoreMenuTile(
+                              item: item,
+                              selected:
+                                  currentPath == item.path ||
+                                  currentPath.startsWith('${item.path}/'),
+                              onTap: () => onSelected(item.path),
+                            ),
+                          ],
+                        ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.md,
+                  AppSpace.md,
+                  AppSpace.md,
+                  AppSpace.md,
+                ),
+                child: FilledButton.icon(
+                  onPressed: () => onSelected('/home'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: AppColors.brandPanel,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, AppSize.primaryButton),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpace.md,
+                      vertical: AppSpace.sm,
+                    ),
+                    textStyle: text.titleMedium,
+                  ),
+                  icon: const Icon(Icons.home_outlined),
+                  label: const Text(
+                    'Volver al inicio',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -228,6 +268,7 @@ class _MoreMenuTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
   });
+
   final AdminMoreMenuItem item;
   final bool selected;
   final VoidCallback onTap;
@@ -237,115 +278,80 @@ class _MoreMenuTile extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final accent = item.accent;
+    final surface = selected
+        ? colors.surfaceContainerHigh
+        : AppColors.surfaceHigh;
+
     return Semantics(
       selected: selected,
       button: true,
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 180),
-        decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            accent.withValues(alpha: selected ? .13 : .055),
-            colors.surfaceContainerLow,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected
-                ? accent.withValues(alpha: .7)
-                : accent.withValues(alpha: .19),
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            key: ValueKey('more-option-${item.path}'),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Stack(
-                      children: [
-                        Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(14),
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  accent.withValues(alpha: .24),
-                                  accent.withValues(alpha: .09),
-                                ],
-                              ),
-                            ),
-                            child: Icon(item.icon, color: accent, size: 27),
-                          ),
-                        ),
-                        Positioned(
-                          right: 0,
-                          bottom: 0,
-                          child: Container(
-                            padding: const EdgeInsets.all(3),
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHigh,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: colors.surfaceContainerLow,
-                                width: 2,
-                              ),
-                            ),
-                            child: Icon(
-                              item.detailIcon,
-                              color: accent,
-                              size: 11,
-                            ),
-                          ),
-                        ),
-                      ],
+      child: Material(
+        color: surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('more-option-${item.path}'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpace.md,
+              vertical: AppSpace.sm,
+            ),
+            child: Row(
+              children: [
+                Ink(
+                  width: AppSize.shortcutIconBackground,
+                  height: AppSize.shortcutIconBackground,
+                  decoration: ShapeDecoration(
+                    color: Color.alphaBlend(
+                      accent.withValues(alpha: .14),
+                      surface,
                     ),
+                    shape: const CircleBorder(),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(item.title, style: theme.textTheme.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(
-                          item.description,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
+                  child: Icon(item.icon, color: accent, size: AppSize.icon),
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.title,
+                        style: theme.textTheme.titleMedium?.merge(
+                          AppType.section,
                         ),
-                        if (selected) ...[
-                          const SizedBox(height: 6),
-                          Text(
+                      ),
+                      const SizedBox(height: AppSpace.xxs),
+                      Text(
+                        item.description,
+                        style: theme.textTheme.bodyMedium
+                            ?.merge(AppType.body)
+                            .copyWith(color: colors.onSurfaceVariant),
+                      ),
+                      if (selected)
+                        Padding(
+                          padding: const EdgeInsets.only(top: AppSpace.xxs),
+                          child: Text(
                             'Estás aquí',
                             style: theme.textTheme.labelLarge?.copyWith(
-                              color: accent,
+                              color: colors.onPrimaryContainer,
                             ),
                           ),
-                        ],
-                      ],
-                    ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.chevron_right_rounded,
-                    color: selected ? accent : colors.onSurfaceVariant,
-                    size: 20,
-                  ),
-                ],
-              ),
+                ),
+                const SizedBox(width: AppSpace.xs),
+                Icon(
+                  selected
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.chevron_right_rounded,
+                  color: selected
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant,
+                ),
+              ],
             ),
           ),
         ),
@@ -356,50 +362,68 @@ class _MoreMenuTile extends StatelessWidget {
 
 @Preview(name: 'Más opciones', group: 'Menús', size: Size(390, 844))
 @Preview(
-  name: 'Más opciones · texto grande',
+  name: 'Más opciones · tablet vertical',
+  group: 'Menús',
+  size: Size(800, 1280),
+)
+@Preview(
+  name: 'Más opciones · tablet horizontal con texto grande',
+  group: 'Menús',
+  size: Size(1280, 800),
+  textScaleFactor: 2,
+)
+@Preview(
+  name: 'Más opciones · teléfono con texto grande',
   group: 'Menús',
   size: Size(320, 640),
-  textScaleFactor: 1.3,
+  textScaleFactor: 2,
 )
 Widget adminMoreMenuPreview() => MaterialApp(
   theme: adminTheme(),
   home: Scaffold(
-    body: AdminMoreMenu(
-      currentPath: '/products',
-      onSelected: (_) {},
-      onClose: () {},
-      items: const [
-        AdminMoreMenuItem(
-          path: '/users',
-          title: 'Usuarios',
-          icon: Icons.badge_rounded,
-          detailIcon: Icons.group_rounded,
+    appBar: AppBar(title: const Text('Pirry Ledger')),
+    body: Builder(
+      builder: (context) => Center(
+        child: FilledButton(
+          onPressed: () => showAdminMoreMenu(
+            context,
+            currentPath: '/home',
+            items: const [
+              AdminMoreMenuItem(
+                path: '/products',
+                title: 'Productos',
+                icon: Icons.lunch_dining_outlined,
+              ),
+              AdminMoreMenuItem(
+                path: '/branches',
+                title: 'Sucursales',
+                icon: Icons.store_mall_directory_outlined,
+              ),
+              AdminMoreMenuItem(
+                path: '/business-days',
+                title: 'Jornadas',
+                icon: Icons.event_outlined,
+              ),
+              AdminMoreMenuItem(
+                path: '/users',
+                title: 'Usuarios',
+                icon: Icons.badge_outlined,
+              ),
+              AdminMoreMenuItem(
+                path: '/permissions',
+                title: 'Permisos',
+                icon: Icons.lock_outline_rounded,
+              ),
+              AdminMoreMenuItem(
+                path: '/audit',
+                title: 'Auditoría',
+                icon: Icons.history_outlined,
+              ),
+            ],
+          ),
+          child: const Text('Abrir menú'),
         ),
-        AdminMoreMenuItem(
-          path: '/products',
-          title: 'Productos',
-          icon: Icons.lunch_dining_rounded,
-          detailIcon: Icons.restaurant_menu_rounded,
-        ),
-        AdminMoreMenuItem(
-          path: '/branches',
-          title: 'Sucursales',
-          icon: Icons.store_mall_directory_rounded,
-          detailIcon: Icons.place_rounded,
-        ),
-        AdminMoreMenuItem(
-          path: '/business-days',
-          title: 'Jornadas',
-          icon: Icons.event_rounded,
-          detailIcon: Icons.lock_clock_rounded,
-        ),
-        AdminMoreMenuItem(
-          path: '/permissions',
-          title: 'Permisos',
-          icon: Icons.lock_rounded,
-          detailIcon: Icons.key_rounded,
-        ),
-      ],
+      ),
     ),
   ),
 );

@@ -1,10 +1,13 @@
-import '../../../core/theme/app_formatters.dart';
+import 'dart:ui' show ImageFilter;
+
+import '../../../core/theme/app_tokens.dart';
+import '../../../core/widgets/app_filter_chip.dart';
 import '../../../shared/widgets/refreshable_body.dart';
 import '../../../shared/widgets/shell/admin_shell_header.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:pirry_ledger_core/features/media/media_providers.dart';
@@ -13,10 +16,12 @@ import 'package:pirry_ledger_core/features/media/product_image_thumbnail.dart';
 import 'package:pirry_ledger_admin/features/products/data/product_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 
+import 'catalog_heading.dart';
+import 'catalog_primary_action.dart';
+import 'new_product_dialog.dart';
+import 'product_card.dart';
 import 'product_categories_screen.dart';
-
-/// El limite del backend para una foto (5 MiB).
-const int maxImageBytes = 5 * 1024 * 1024;
+import 'product_photo_picker.dart';
 
 class ProductsScreen extends ConsumerStatefulWidget {
   const ProductsScreen({super.key});
@@ -29,6 +34,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
   List<Product> _products = const [];
   bool _loading = true;
   final _updatingAvailability = <String>{};
+  final _searchController = TextEditingController();
   String? _error;
   List<ProductCategory> _categories = const [];
   String _categoryFilter = '';
@@ -48,14 +54,25 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
-  Future<void> _manageCategories() async {
+  Future<void> _manageCategories({BuildContext? dialogContext}) async {
     final repository = ref.read(productsRepositoryProvider);
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) => ProductCategoriesScreen(repository: repository),
-      ),
-    );
-    if (mounted) await _loadCategories();
+    final selection = dialogContext == null && GoRouter.maybeOf(context) != null
+        ? await context.push<String>('/products/categories')
+        : await Navigator.of(dialogContext ?? context).push<String>(
+            MaterialPageRoute(
+              builder: (_) => ProductCategoriesScreen(
+                repository: repository,
+                showProducts: dialogContext == null,
+              ),
+            ),
+          );
+    if (!mounted) return;
+    await Future.wait([_loadCategories(), if (selection != null) _load()]);
+    if (!mounted || selection == null) return;
+    setState(() {
+      _searchController.clear();
+      _categoryFilter = selection;
+    });
   }
 
   @override
@@ -64,6 +81,12 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     _load();
     _loadCategories();
     _syncImages();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   /// Trae las fotos del catalogo. La pantalla no espera a que terminen: si
@@ -109,14 +132,49 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
-  Future<void> _createOrEdit({Product? existing}) async {
+  Future<void> _createProduct() async {
+    final repository = ref.read(productsRepositoryProvider);
+    final saved = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned.fill(
+            child: IgnorePointer(
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+          NewProductDialog(
+            loadCategories: repository.listCategories,
+            createProduct: repository.create,
+            setActive: repository.setActive,
+            uploadPhoto: (id, path) => ref
+                .read(productImagesAdminRepositoryProvider)
+                .upload(productId: id, filePath: path),
+            manageCategories: (context) =>
+                _manageCategories(dialogContext: context),
+          ),
+        ],
+      ),
+    );
+    if (saved == true && mounted) {
+      await _load();
+      await _syncImages();
+    }
+  }
+
+  Future<void> _editProduct(Product existing) async {
     final form = GlobalKey<FormState>();
-    var name = existing?.name ?? '';
-    var description = existing?.description ?? '';
-    var price = existing?.price ?? 0.0;
+    var name = existing.name;
+    var description = existing.description ?? '';
+    var price = existing.price;
     final repository = ref.read(productsRepositoryProvider);
     Future<List<ProductCategory>>? categories;
-    var subcategoryId = existing?.subcategoryId;
+    var subcategoryId = existing.subcategoryId;
     String? selectedCategoryId;
     var classificationChanged = false;
     var saving = false;
@@ -158,11 +216,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                       child: const Icon(Icons.restaurant_menu_rounded),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        existing == null ? 'Nuevo producto' : 'Editar producto',
-                      ),
-                    ),
+                    const Expanded(child: Text('Editar producto')),
                   ],
                 ),
               ),
@@ -323,7 +377,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                         onPressed: saving
                             ? null
                             : () async {
-                                await _manageCategories();
+                                await _manageCategories(dialogContext: ctx);
                                 if (!ctx.mounted) return;
                                 setDialogState(() {
                                   categories = repository.listCategories();
@@ -347,7 +401,7 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
-                      initialValue: existing?.price.toStringAsFixed(2),
+                      initialValue: existing.price.toStringAsFixed(2),
                       decoration: const InputDecoration(
                         labelText: 'Precio',
                         prefixText: 'RD\$ ',
@@ -390,22 +444,13 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
                           saveError = null;
                         });
                         try {
-                          if (existing == null) {
-                            await repository.create(
-                              name: name,
-                              description: description,
-                              price: price,
-                              subcategoryId: subcategoryId,
-                            );
-                          } else {
-                            await repository.update(
-                              id: existing.id,
-                              name: name,
-                              description: description,
-                              price: price,
-                              subcategoryId: subcategoryId,
-                            );
-                          }
+                          await repository.update(
+                            id: existing.id,
+                            name: name,
+                            description: description,
+                            price: price,
+                            subcategoryId: subcategoryId,
+                          );
                           if (ctx.mounted) Navigator.pop(ctx, true);
                         } catch (error) {
                           if (!ctx.mounted) return;
@@ -454,73 +499,30 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
-  /// El menu de la foto del producto: tomar una foto, elegirla de la galeria
-  /// o quitarla.
-  Future<void> _imageMenu(Product p) async {
-    final accion = await showModalBottomSheet<String>(
-      context: context,
-      builder: (ctx) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Tomar foto'),
-              onTap: () => Navigator.pop(ctx, 'camara'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Elegir de la galeria'),
-              onTap: () => Navigator.pop(ctx, 'galeria'),
-            ),
-            if (p.imageKey != null)
-              ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Quitar foto'),
-                onTap: () => Navigator.pop(ctx, 'quitar'),
-              ),
-          ],
-        ),
-      ),
+  Future<void> _imageMenu(Product product) async {
+    final action = await showProductPhotoOptions(
+      context,
+      canRemove: product.imageKey != null,
     );
-
-    if (accion == null) return;
-    if (accion == 'quitar') {
-      await _removeImage(p);
-      return;
-    }
-    await _pickAndUpload(
-      p,
-      accion == 'camara' ? ImageSource.camera : ImageSource.gallery,
-    );
-  }
-
-  /// Sube la foto elegida. El backend la valida, le quita los metadatos y
-  /// guarda la version (ADR 015).
-  Future<void> _pickAndUpload(Product p, ImageSource source) async {
-    final elegida = await ImagePicker().pickImage(
-      source: source,
-      maxWidth: 1920,
-      imageQuality: 85,
-    );
-    if (elegida == null) return;
-
-    final bytes = await elegida.length();
-    if (bytes > maxImageBytes) {
-      final megas = (bytes / (1024 * 1024)).toStringAsFixed(1);
-      _aviso('La imagen pesa $megas MB. El limite es 5 MB.');
+    if (!mounted || action == null) return;
+    if (action == ProductPhotoAction.remove) {
+      await _removeImage(product);
       return;
     }
 
     try {
+      final photo = await pickProductPhoto(action);
+      if (!mounted || photo == null) return;
       await ref
           .read(productImagesAdminRepositoryProvider)
-          .upload(productId: p.id, filePath: elegida.path);
+          .upload(productId: product.id, filePath: photo.path);
       await _load();
       await _syncImages();
       _aviso('Foto actualizada.');
-    } on ApiException catch (e) {
-      _aviso(e.message);
+    } on FormatException catch (error) {
+      _aviso(error.message);
+    } on ApiException catch (error) {
+      _aviso(error.message);
     } catch (_) {
       _aviso('No se pudo subir la foto.');
     }
@@ -539,262 +541,229 @@ class _ProductsScreenState extends ConsumerState<ProductsScreen> {
     }
   }
 
-  String _search = "";
-
   Future<void> _refresh() async {
     await Future.wait<void>([_load(), _loadCategories(), _syncImages()]);
   }
 
   @override
   Widget build(BuildContext context) {
-    final query = _search.trim().toLowerCase();
-    final matchingSubcategories = {
+    final query = _searchController.text.trim().toLowerCase();
+    final categoryBySubcategory = {
       for (final category in _categories)
-        if (category.id == _categoryFilter)
-          for (final subcategory in category.subcategories) subcategory.id,
+        for (final subcategory in category.subcategories)
+          subcategory.id: category,
     };
-    final products = _products
-        .where(
-          (product) =>
-              (product.name.toLowerCase().contains(query) ||
-                  (product.description ?? '').toLowerCase().contains(query)) &&
-              switch (_categoryFilter) {
-                '' => true,
-                'unclassified' => product.subcategoryId == null,
-                _ => matchingSubcategories.contains(product.subcategoryId),
-              },
-        )
-        .toList();
+    final products = _products.where((product) {
+      final matchesSearch =
+          product.name.toLowerCase().contains(query) ||
+          (product.description ?? '').toLowerCase().contains(query);
+      return matchesSearch &&
+          switch (_categoryFilter) {
+            '' => true,
+            unclassifiedProductFilter => product.subcategoryId == null,
+            _ =>
+              categoryBySubcategory[product.subcategoryId]?.id ==
+                  _categoryFilter,
+          };
+    }).toList();
+    final activeCount = products.where((product) => product.isActive).length;
+    final productLabel = products.length == 1 ? 'producto' : 'productos';
+    final activeLabel = activeCount == 1 ? 'activo' : 'activos';
 
-    return AdminShellPage(
-      title: 'Productos',
-      actions: [
-        IconButton(
-          tooltip: 'Categorías',
-          onPressed: _manageCategories,
-          icon: const Icon(Icons.account_tree_outlined),
-        ),
-      ],
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _createOrEdit(),
-        icon: const Icon(Icons.add_circle_outline_rounded),
-        label: const Text('Nuevo producto'),
-      ),
-      body: RefreshableBody(
-        onRefresh: _refresh,
-        child: _loading
-            ? const RefreshPlaceholder(
-                child: Center(child: CircularProgressIndicator()),
-              )
-            : _error != null
-            ? RefreshPlaceholder(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _load,
-                        child: const Text('Reintentar'),
-                      ),
-                    ],
-                  ),
+    final colors = Theme.of(context).colorScheme;
+    final shellBack = AdminShellHeaderScope.backActionOf(context);
+    const searchBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+      borderSide: BorderSide.none,
+    );
+
+    return Scaffold(
+      resizeToAvoidBottomInset: shellBack == null,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 720),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SafeArea(
+                bottom: false,
+                child: ProductsHeading(
+                  onBack: shellBack ?? () => Navigator.of(context).maybePop(),
+                  onCategories: _manageCategories,
                 ),
-              )
-            : CustomScrollView(
-                slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-                    sliver: SliverToBoxAdapter(
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              onChanged: (value) =>
-                                  setState(() => _search = value),
-                              decoration: const InputDecoration(
-                                labelText: 'Buscar producto',
-                                prefixIcon: Icon(Icons.search),
-                              ),
-                            ),
-                          ),
-                          PopupMenuButton<String>(
-                            tooltip: 'Filtrar por categoría',
-                            initialValue: _categoryFilter,
-                            icon: Icon(
-                              _categoryFilter.isEmpty
-                                  ? Icons.filter_list
-                                  : Icons.filter_list_alt,
-                            ),
-                            onSelected: (value) =>
-                                setState(() => _categoryFilter = value),
-                            itemBuilder: (_) => [
-                              const PopupMenuItem(
-                                value: '',
-                                child: Text('Todas las categorías'),
-                              ),
-                              const PopupMenuItem(
-                                value: 'unclassified',
-                                child: Text('Sin categoría'),
-                              ),
-                              for (final category in _categories)
-                                PopupMenuItem(
-                                  value: category.id,
-                                  child: Text(category.name),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (products.isEmpty)
-                    SliverToBoxAdapter(
-                      child: Center(
-                        child: Text(
-                          _products.isEmpty
-                              ? 'Sin productos.'
-                              : 'No se encontraron productos.',
-                        ),
-                      ),
-                    ),
-
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
-                    sliver: SliverList.separated(
-                      itemCount: products.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 14),
-                      itemBuilder: (context, index) {
-                        final product = products[index];
-                        return _ProductCard(
-                          key: ValueKey(product.id),
-                          product: product,
-                          onPhoto: () => _imageMenu(product),
-                          onEdit: () => _createOrEdit(existing: product),
-                          onToggle: _updatingAvailability.contains(product.id)
-                              ? null
-                              : () => _toggle(product),
-                        );
-                      },
-                    ),
-                  ),
-                ],
               ),
-      ),
-    );
-  }
-}
-
-class _ProductCard extends StatelessWidget {
-  const _ProductCard({
-    required this.product,
-    required this.onPhoto,
-    required this.onEdit,
-    required this.onToggle,
-    super.key,
-  });
-
-  final Product product;
-  final VoidCallback onPhoto;
-  final VoidCallback onEdit;
-  final VoidCallback? onToggle;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasPhoto = product.imageKey?.isNotEmpty ?? false;
-    final description = product.description?.trim() ?? '';
-    final colors = theme.colorScheme;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: ColoredBox(
-                    color: colors.surfaceContainerHigh,
-                    child: SizedBox.square(
-                      dimension: 100,
-                      child: hasPhoto
-                          ? ProductImageThumbnail(
-                              key: ValueKey(product.imageKey),
-                              imageKey: product.imageKey,
-                              size: 100,
-                            )
-                          : Icon(
-                              Icons.lunch_dining_rounded,
-                              color: colors.primary,
+              Expanded(
+                child: RefreshableBody(
+                  onRefresh: _refresh,
+                  child: CustomScrollView(
+                    slivers: [
+                      if (_loading)
+                        const SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              semanticsLabel: 'Cargando productos',
                             ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(product.name, style: theme.textTheme.titleMedium),
-                      if (product.subcategoryId == null)
-                        Text('Sin categoría', style: theme.textTheme.bodySmall),
-                      if (description.isNotEmpty)
-                        Text(description, style: theme.textTheme.bodyMedium),
-                      const SizedBox(height: 4),
-                      Text(
-                        formatMoney(product.price),
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colors.primary,
-                          fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        )
+                      else ...[
+                        if (_error == null || _products.isNotEmpty)
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpace.screen,
+                              AppSpace.sm,
+                              AppSpace.screen,
+                              AppSpace.sm,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: AppSpace.sm,
+                                children: [
+                                  TextField(
+                                    controller: _searchController,
+                                    onChanged: (_) => setState(() {}),
+                                    decoration: InputDecoration(
+                                      hintText: 'Buscar producto',
+                                      prefixIcon: const Icon(Icons.search),
+                                      filled: true,
+                                      fillColor: AppColors.surface,
+                                      enabledBorder: searchBorder,
+                                      focusedBorder: searchBorder.copyWith(
+                                        borderSide: BorderSide(
+                                          color: colors.primary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      spacing: AppSpace.xs,
+                                      children: [
+                                        _filterChip('', 'Todas'),
+                                        _filterChip(
+                                          unclassifiedProductFilter,
+                                          'Sin categoría',
+                                        ),
+                                        for (final category in _categories)
+                                          _filterChip(
+                                            category.id,
+                                            category.name,
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                      '${products.length} $productLabel · '
+                                      '$activeCount $activeLabel',
+                                      style: AppType.body.copyWith(
+                                        color: AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        if (_error != null)
+                          SliverPadding(
+                            padding: const EdgeInsets.all(AppSpace.screen),
+                            sliver: SliverToBoxAdapter(
+                              child: Column(
+                                spacing: AppSpace.xs,
+                                children: [
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                      _error!,
+                                      textAlign: TextAlign.center,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: _refresh,
+                                    child: const Text('Reintentar'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        else if (products.isEmpty)
+                          SliverPadding(
+                            padding: const EdgeInsets.all(AppSpace.screen),
+                            sliver: SliverToBoxAdapter(
+                              child: Center(
+                                child: Text(
+                                  _products.isEmpty
+                                      ? 'Sin productos.'
+                                      : 'No se encontraron productos.',
+                                  textAlign: TextAlign.center,
+                                ),
+                              ),
+                            ),
+                          ),
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.screen,
+                            0,
+                            AppSpace.screen,
+                            AppSpace.md,
+                          ),
+                          sliver: SliverList.separated(
+                            itemCount: products.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: AppSpace.sm),
+                            itemBuilder: (context, index) {
+                              final product = products[index];
+                              return ProductCard(
+                                key: ValueKey(product.id),
+                                product: product,
+                                categoryName: product.subcategoryId == null
+                                    ? 'Sin categoría'
+                                    : categoryBySubcategory[product
+                                                  .subcategoryId]
+                                              ?.name ??
+                                          'Categoría no disponible',
+                                photo: (product.imageKey?.isNotEmpty ?? false)
+                                    ? ProductImageThumbnail(
+                                        key: ValueKey(product.imageKey),
+                                        imageKey: product.imageKey,
+                                        size: ProductCard.photoSize,
+                                      )
+                                    : null,
+                                onPhoto: () => _imageMenu(product),
+                                onEdit: () => _editProduct(product),
+                                onToggle:
+                                    _updatingAvailability.contains(product.id)
+                                    ? null
+                                    : (_) => _toggle(product),
+                              );
+                            },
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
-              ],
-            ),
-            const Divider(height: 16),
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              children: [
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Switch(
-                      value: product.isActive,
-                      onChanged: onToggle == null ? null : (_) => onToggle!(),
-                    ),
-                    const SizedBox(width: 4),
-                    Text(product.isActive ? 'Activo' : 'Inactivo'),
-                  ],
-                ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      tooltip: hasPhoto ? 'Cambiar foto' : 'Agregar foto',
-                      onPressed: onPhoto,
-                      icon: const Icon(Icons.photo_camera_outlined),
-                    ),
-                    IconButton(
-                      tooltip: 'Editar producto',
-                      onPressed: onEdit,
-                      icon: const Icon(Icons.edit_outlined),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ],
+              ),
+              CatalogPrimaryAction(
+                label: 'Nuevo producto',
+                onPressed: _createProduct,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _filterChip(String id, String label) => AppFilterChip(
+    label: label,
+    selected: _categoryFilter == id,
+    onSelected: (_) => setState(() => _categoryFilter = id),
+    selectedBackgroundColor: AppColors.brandPanel,
+    selectedForegroundColor: AppColors.onSurface,
+  );
 }

@@ -39,8 +39,19 @@ abstract final class AppSpace {
 }
 
 abstract final class AppSize {
+  static const screenContentMaxWidth = 720.0;
+  static const auditContentMaxWidth = 960.0;
+  static const auditFilterRowMinWidth = 300.0;
   static const touchTarget = 48.0;
   static const primaryButton = 56.0;
+  static const selectionIndicator = 16.0;
+  static const auditUserPickerMaxWidth = 720.0;
+  static const auditUserPickerMaxHeight = 480.0;
+  static const auditUserSearchFieldHeight = 52.0;
+  static const emptyStateTextMaxWidth = 480.0;
+  static const auditEmptyStateMinHeight = 360.0;
+  static const auditEmptyIconContainer = 112.0;
+  static const auditEmptyIcon = 48.0;
   static const icon = 24.0;
   static const shortcutIconBackground = 48.0;
   static const shortcutMinWidth = 96.0;
@@ -56,6 +67,11 @@ abstract final class AppMotion {
 
 abstract final class AppType {
   static const bodySize = 14.0;
+  static const screenTitle = TextStyle(
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    height: 1.18,
+  );
   static const hero = TextStyle(
     fontSize: 40,
     fontWeight: FontWeight.w800,
@@ -66,6 +82,12 @@ abstract final class AppType {
     fontSize: 22,
     fontWeight: FontWeight.w700,
     height: 1.18,
+  );
+  static const dateTitle = TextStyle(
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    height: 1.15,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
   static const section = TextStyle(
     fontSize: 16,

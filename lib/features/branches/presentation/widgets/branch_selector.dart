@@ -14,6 +14,7 @@ class BranchSelector extends StatelessWidget {
     required this.onChanged,
     required this.onRetry,
     this.pill = false,
+    this.pillTextStyle,
     super.key,
   });
 
@@ -23,6 +24,7 @@ class BranchSelector extends StatelessWidget {
   final ValueChanged<String?>? onChanged;
   final VoidCallback onRetry;
   final bool pill;
+  final TextStyle? pillTextStyle;
 
   static const _pillBorder = OutlineInputBorder(
     borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
@@ -36,7 +38,10 @@ class BranchSelector extends StatelessWidget {
       isExpanded: true,
       isDense: !pill,
       icon: pill ? const Icon(Icons.keyboard_arrow_down_rounded) : null,
-      style: pill ? AppType.section.copyWith(color: AppColors.onSurface) : null,
+      style: pill
+          ? pillTextStyle ??
+                AppType.section.copyWith(color: AppColors.onSurface)
+          : null,
       decoration: pill
           ? const InputDecoration(
               filled: true,

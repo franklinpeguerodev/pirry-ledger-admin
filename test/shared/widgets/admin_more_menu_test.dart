@@ -53,16 +53,13 @@ List<AdminMoreMenuItem> menuItems() => [
   for (final item in AdminShell.destinations.where(
     (item) => !['/home', '/invoices', '/debts', '/reports'].contains(item.path),
   ))
-    AdminMoreMenuItem(
-      path: item.path,
-      title: item.label,
-      icon: item.selected,
-      detailIcon: item.detail,
-    ),
+    AdminMoreMenuItem(path: item.path, title: item.label, icon: item.icon),
 ];
 
 void main() {
-  for (final item in menuItems()) {
+  for (final item in menuItems().where(
+    (item) => !['/users', '/permissions', '/audit'].contains(item.path),
+  )) {
     testWidgets('Desde ${item.title} la flecha y Atrás regresan al inicio', (
       tester,
     ) async {
@@ -83,6 +80,49 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Usuarios mantiene fija la marca en la cabecera del shell', (
+    tester,
+  ) async {
+    phone(tester);
+    final navigation = router(initial: '/users');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AdminBrandMark),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Pirry Ledger'), findsOneWidget);
+    expect(find.text('Contenido de Usuarios'), findsOneWidget);
+  });
+
+  testWidgets('Permisos mantiene fija la marca en la cabecera del shell', (
+    tester,
+  ) async {
+    phone(tester);
+    final navigation = router(initial: '/permissions');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    final permissions = AdminShell.destinations.singleWhere(
+      (item) => item.path == '/permissions',
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AdminBrandMark),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Pirry Ledger'), findsOneWidget);
+    expect(find.text('Contenido de ${permissions.label}'), findsOneWidget);
+  });
 
   testWidgets(
     'El menú agrupa las secciones y conserva la pantalla al cerrarlo',
@@ -169,13 +209,13 @@ void main() {
     addTearDown(navigation.dispose);
     await tester.pumpWidget(app(navigation));
     await tester.pumpAndSettle();
-    final pending = navigation.push<void>('/permissions');
+    final pending = navigation.push<void>('/audit');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('backToMainMenu')));
     await tester.pumpAndSettle();
     await pending;
     expect(find.text('Contenido de Productos'), findsOneWidget);
-    final second = navigation.push<void>('/permissions');
+    final second = navigation.push<void>('/audit');
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -188,50 +228,57 @@ void main() {
     const Size(800, 1280),
     const Size(1280, 800),
   ]) {
-    testWidgets('El menú permite seleccionar con texto grande en $size', (
-      tester,
-    ) async {
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      String? selected;
-      await tester.pumpWidget(
-        MaterialApp(
-          theme: adminTheme(),
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(context).copyWith(
-              textScaler: const TextScaler.linear(1.5),
-              disableAnimations: true,
+    testWidgets(
+      'El menú mantiene el botón de inicio visible al 200 % en $size',
+      (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        String? selected;
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: adminTheme(),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: const TextScaler.linear(2),
+                disableAnimations: true,
+              ),
+              child: child!,
             ),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: Builder(
-              builder: (context) => FilledButton(
-                onPressed: () async {
-                  selected = await showAdminMoreMenu(
-                    context,
-                    items: menuItems(),
-                    currentPath: '/products',
-                  );
-                },
-                child: const Text('Abrir menú'),
+            home: Scaffold(
+              body: Builder(
+                builder: (context) => FilledButton(
+                  onPressed: () async {
+                    selected = await showAdminMoreMenu(
+                      context,
+                      items: menuItems(),
+                      currentPath: '/products',
+                    );
+                  },
+                  child: const Text('Abrir menú'),
+                ),
               ),
             ),
           ),
-        ),
-      );
-      await tester.tap(find.text('Abrir menú'));
-      await tester.pumpAndSettle();
-      final option = find.byKey(const ValueKey('more-option-/permissions'));
-      await tester.ensureVisible(option);
-      await tester.tap(option);
-      await tester.pumpAndSettle();
-      expect(selected, '/permissions');
-      expect(find.byType(AdminMoreMenu), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+        );
+        await tester.tap(find.text('Abrir menú'));
+        await tester.pumpAndSettle();
+        final home = find.widgetWithText(FilledButton, 'Volver al inicio');
+        expect(home.hitTestable(), findsOneWidget);
+        final homePosition = tester.getTopLeft(home);
+        final option = find.byKey(const ValueKey('more-option-/audit'));
+        await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
+        expect(home.hitTestable(), findsOneWidget);
+        expect(tester.getTopLeft(home), homePosition);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+        expect(selected, '/audit');
+        expect(find.byType(AdminMoreMenu), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 
   testWidgets('Con movimiento reducido el menú devuelve la opción elegida', (

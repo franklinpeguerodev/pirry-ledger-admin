@@ -244,20 +244,20 @@ de entrada accesibles, sin escribir ni enviar credenciales.
 | `/debts` y `/debts/:id` | Deudas y detalle | Barra inferior |
 | `/reports` | Reportes | Barra inferior |
 | `/users`, `/products`, `/branches`, `/business-days`, `/permissions`, `/audit` | Usuarios, Productos, Sucursales, Jornadas, Permisos y Auditoría | Menú Más |
+| `/products/categories` | Categorías y subcategorías | Productos → Categorías |
 | `/change-password` | Cambio de contraseña | Mi cuenta → Cambiar contraseña |
 | `/notifications` | Notificaciones | Campana del panel |
 | `/blocked` | Pantalla de bloqueo | Ruta registrada; hoy ningún flujo la abre (sección 14) |
 
-La barra móvil incluye Inicio, Facturas, Deudas, Reportes y Más. El menú Más conserva
-Usuarios, Productos, Sucursales, Jornadas y Permisos.
+La barra móvil incluye Inicio, Facturas, Deudas, Reportes y Más.
 
-Más abre un modal centrado con tarjetas de color, iconos y una descripción por
-sección. Agrupa Productos, Sucursales y Jornadas en **Tu negocio**, y Usuarios y
-Permisos en **Equipo y acceso**. Indica la sección actual, admite desplazarse con
-texto grande y permite cerrar el menú o volver al inicio desde su pie. La entrada
-respeta la preferencia de movimiento reducido.
+Más abre un modal centrado con filas de fondo neutro, iconos circulares y una
+descripción por sección. Agrupa Productos, Sucursales y Jornadas en **Tu negocio**,
+y Usuarios, Permisos y Auditoría en **Equipo y acceso**. La sección actual muestra
+«Estás aquí». La lista se desplaza entre el encabezado y el botón fijo **Volver al
+inicio**. La entrada respeta la preferencia de movimiento reducido.
 
-Las cinco opciones muestran una flecha de regreso. Cuando se abren desde el menú, la
+Las seis opciones muestran una flecha de regreso. Cuando se abren desde el menú, la
 flecha y Atrás de Android vuelven a Inicio. Si existe una operación anterior en el
 historial de navegación, se vuelve a ella. Cerrar el modal conserva la pantalla desde
 la que se abrió.
@@ -459,6 +459,15 @@ de una revisión. Cambiar de sucursal, actualizar o iniciar otro intento descart
 lista anterior. Un cierre confirmado elimina los bloqueos. Si faltan detalles válidos,
 se conserva el mensaje sin reconstruir ni mostrar una lista parcial.
 
+La vista usa el selector de sucursal en una cápsula, una tarjeta destacada con la fecha
+y el estado confirmado, y filas para la apertura, el límite de emisión y el último
+cierre. Las acciones para cerrar o reabrir y revisar las facturas tienen objetivos
+amplios. La copia del cierre conserva sus importes y se muestra también después de
+reabrir; seleccionar una sucursal sigue consultando su jornada automáticamente.
+La confirmación de reapertura usa una hoja inferior con el estilo de Nueva categoría:
+presenta la fecha y la copia informativa, y requiere elegir Cancelar o Confirmar. No se
+cierra al tocar fuera ni al arrastrarla, y respeta la preferencia de movimiento reducido.
+
 Ver facturas de la jornada filtra por su identificador y sucursal para revisar los
 registros involucrados. El cierre guardado se muestra como copia, incluida su
 condición informativa cuando la jornada se reabre.
@@ -489,10 +498,22 @@ Endpoints de este módulo: sección 12.
 
 ### 9.4 Permisos
 
-La pantalla de Permisos lista las solicitudes pendientes y las propias. Permite crear
-una solicitud (`POST /api/permissions/requests`), aprobarla y rechazarla. El rechazo
-exige un motivo. La aprobación de una anulación es la que dispara la operación en el
-backend (sección 9.2).
+La pantalla de Permisos lista las solicitudes pendientes y las propias; permite
+aprobarlas y rechazarlas. El rechazo exige un motivo. La aprobación de una anulación
+es la que dispara la operación en el backend (sección 9.2). Las solicitudes se crean
+al intentar una operación que requiere un permiso aún no concedido.
+
+La vista distingue **Pendientes** de **Más** (solicitudes propias), muestra el conteo
+de cada lista y presenta estados vacíos diferentes. La opción seleccionada ocupa su
+mitad completa de la píldora. La cabecera mantiene fija la marca del shell. Desde una
+solicitud de anulación se mantiene el acceso al detalle de la factura. Reportes sigue
+disponible desde la navegación principal. No se ofrece creación manual desde Admin.
+
+Verificación del agente del 1 de diciembre de 2026: `flutter analyze --no-pub` pasó
+sin incidencias. Las pruebas Flutter y la revisión en teléfono/tablet, ambas
+orientaciones y texto ampliado quedan pendientes para Franklin. Las referencias no
+indican dimensiones en dp, escala de texto ni ajuste de movimiento; esas mediciones
+también quedan pendientes de la revisión en dispositivo.
 
 ### 9.5 Usuarios, productos y sucursales
 
@@ -502,10 +523,31 @@ cambio al backend. La lista se recarga después de que el servidor confirma la o
 - **Usuarios:** lista de usuarios; creación con nombre, correo, contraseña y sucursal;
   cambio de rol; desactivar y reactivar; forzar restablecimiento de contraseña;
   desbloquear; y asignar sucursal.
+  La vista resume el total y los usuarios activos; cada tarjeta presenta nombre,
+  correo, rol, estado y fecha de creación. El botón de acciones abre una hoja
+  inferior con la identidad del usuario y sus operaciones disponibles. La cabecera
+  conserva la marca fija del shell y ofrece el retorno desde el contenido de Usuarios.
+  **Nuevo usuario** también se presenta en una hoja inferior con nombre, correo,
+  contraseña y sucursal.
+  No se muestran filtros por rol porque `GET /api/admin/users` no recibe ese criterio.
+  Verificación del agente del 1 de diciembre de 2026: `flutter analyze --no-pub`
+  no encontró incidencias. Las pruebas, la previsualización interactiva y la
+  revisión en teléfono/tablet, ambas orientaciones y texto ampliado quedan
+  pendientes para Franklin.
 - **Productos:** lista de productos y categorías; crear y editar categorías y
   subcategorías; crear y editar productos (nombre, descripción, precio y subcategoría);
   activar o desactivar productos; y gestionar la foto (sección 9.7).
-- **Sucursales:** lista, creación con nombre y dirección, y edición.
+  En **Categorías**, expande una tarjeta para ver su conteo, editar sus subcategorías
+  o volver a **Productos** con el filtro aplicado mediante **Ver productos**.
+  En **Nuevo producto**, puedes seleccionar una foto y elegir la disponibilidad
+  antes de guardar. Si el servidor confirma el alta y se interrumpe la actualización
+  de la disponibilidad o de la foto, **Guardar** reintenta el paso pendiente
+  con el producto ya creado.
+- **Sucursales:** desde **Más → Sucursales**, consulta el total de sucursales
+  físicas activas y elige **Todas** o una sucursal para filtrar la lista. Usa
+  **Nueva sucursal** para registrar nombre y dirección. El lápiz permite editar
+  esos datos y cambiar el estado. La tarjeta refleja los cambios al guardar
+  cuando el servidor confirma la operación.
 
 ### 9.6 Notificaciones
 
@@ -596,6 +638,24 @@ negocio. **Limpiar filtros** vuelve a consultar todo el historial.
 Al tocar un registro, el detalle muestra la acción, el usuario que actuó, la
 entidad y sus identificadores, la fecha y hora en UTC y los valores anterior y
 nuevo. El historial es de solo lectura y la lista se consulta de 50 en 50.
+
+La vista mantiene la marca del shell fija en la parte superior y muestra debajo
+el título **Auditoría** con una acción para volver a Inicio. La jerarquía tipográfica
+usa los mismos estilos de pantalla, sección y cuerpo que el resto de Admin. Los
+filtros se agrupan en una tarjeta con texto de mayor tamaño y acciones compactas:
+búsqueda de usuario, entidades como opciones
+seleccionables, rango de fechas y acciones **Consultar** y **Limpiar filtros**. El
+selector conserva la búsqueda por nombre o correo y la consulta sigue enviando el
+identificador del usuario al backend. El buscador abre una hoja inferior con
+resultados seleccionables. El estado vacío invita a cambiar la entidad o
+ampliar el rango de fechas. Los filtros y la consulta conservan su comportamiento
+actual.
+
+Verificación del agente del 1 de diciembre de 2026: `flutter analyze --no-pub`
+pasó sin incidencias. Las pruebas Flutter y la revisión en teléfono/tablet,
+orientaciones vertical y horizontal y texto ampliado quedan pendientes para Franklin.
+La referencia no incluye densidad, escala de texto ni ajuste de movimiento; esas
+mediciones también quedan pendientes de la revisión en dispositivo.
 
 ## 10. Actualización por gesto y cambios automáticos
 
@@ -836,3 +896,21 @@ la sección 9.
   texto al 200 %, teclado, campana, perfil/cierre de sesión, Más y pantallas afectadas.
   Franklin ejecuta las pruebas completas y las verificaciones en dispositivo tras integrar
   el PR; esa evidencia sigue pendiente.
+- **1 de diciembre de 2026 (agente).** Se rediseñó Más opciones con filas neutras
+  y un botón fijo para regresar a Inicio. `flutter analyze --no-pub` terminó con
+  `No issues found! (ran in 7.8s)`. Franklin tiene pendiente ejecutar la prueba
+  del menú y comprobar en tablet vertical y horizontal el acceso a las seis
+  secciones, el cierre con Atrás y el regreso a Inicio. Desde 840 dp, los accesos
+  están disponibles en el rail y el modal se puede revisar en la vista previa.
+- **1 de diciembre de 2026 (agente).** Se actualizó la vista de Jornadas con
+  cabecera de marca, selector de sucursal en cápsula, estado y fecha destacados,
+  metadatos de apertura/cierre y presentación de la copia financiera. Se
+  conservaron la consulta automática al seleccionar sucursal y las operaciones
+  confirmadas por el servidor. Después se añadió la hoja inferior de reapertura con
+  el estilo de Nueva categoría. `flutter analyze --no-pub` terminó con
+  `No issues found!`. Se añadieron pruebas para el estado sin sucursal, el cierre
+  guardado, el estilo y la cancelación de la reapertura, y tamaños de teléfono/tablet
+  con texto al 100 % y 200 %; Franklin tiene pendiente ejecutarlas. Las vistas previas
+  están declaradas, pero su inspección interactiva y la revisión en dispositivo/tablet
+  quedan pendientes. Las capturas de referencia no indican densidad ni escala de texto;
+  no se infirieron medidas dp a partir de ellas.
