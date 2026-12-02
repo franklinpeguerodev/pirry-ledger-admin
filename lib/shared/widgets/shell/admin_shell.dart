@@ -125,6 +125,14 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             .length ??
         0;
     final colors = Theme.of(context).colorScheme;
+    final showCatalogBrand =
+        path == '/products' || path == '/products/categories';
+    final catalogActionStyle = showCatalogBrand
+        ? IconButton.styleFrom(
+            backgroundColor: AppColors.surface,
+            minimumSize: const Size.square(AppSize.touchTarget),
+          )
+        : null;
     final wide = MediaQuery.sizeOf(context).width >= 840;
     final selected = AdminShell.destinations.indexWhere(
       (item) => path == item.path || path.startsWith('${item.path}/'),
@@ -214,63 +222,86 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          leadingWidth: secondaryDestination
+          toolbarHeight: showCatalogBrand
+              ? AppSize.touchTarget + AppSpace.md
+              : null,
+          titleSpacing: showCatalogBrand ? AppSpace.xs : null,
+          actionsPadding: showCatalogBrand
+              ? const EdgeInsetsDirectional.only(end: AppSpace.screen)
+              : null,
+          leadingWidth: showCatalogBrand
+              ? AppSize.touchTarget + AppSpace.screen
+              : secondaryDestination
               ? null
               : AppSize.touchTarget + AppSpace.sm,
-          leading: AnimatedBuilder(
-            animation: _headerController,
-            builder: (context, _) =>
-                _headerController.header?.leading ??
-                (secondaryDestination
-                    ? IconButton(
-                        key: const Key('backToMainMenu'),
-                        tooltip: canPop
-                            ? 'Volver'
-                            : nestedPrimary
-                            ? 'Volver a la lista'
-                            : 'Volver al inicio',
-                        onPressed: goBack,
-                        icon: const Icon(Icons.arrow_back_rounded),
-                      )
-                    : Padding(
-                        padding: const EdgeInsetsDirectional.only(
-                          start: AppSpace.sm,
-                        ),
-                        child: wide
-                            ? const Center(child: AdminBrandMark())
-                            : IconButton(
-                                key: const Key('openNavigationMenu'),
-                                tooltip: 'Abrir menú de navegación',
-                                padding: EdgeInsets.zero,
-                                onPressed: () {
-                                  selectMobileDestination(
-                                    mobileDestinations.length,
-                                  );
-                                },
-                                icon: const AdminBrandMark(),
+          leading: showCatalogBrand
+              ? const Padding(
+                  padding: EdgeInsetsDirectional.only(start: AppSpace.screen),
+                  child: Center(child: AdminBrandMark()),
+                )
+              : AnimatedBuilder(
+                  animation: _headerController,
+                  builder: (context, _) =>
+                      _headerController.header?.leading ??
+                      (secondaryDestination
+                          ? IconButton(
+                              key: const Key('backToMainMenu'),
+                              tooltip: canPop
+                                  ? 'Volver'
+                                  : nestedPrimary
+                                  ? 'Volver a la lista'
+                                  : 'Volver al inicio',
+                              onPressed: goBack,
+                              icon: const Icon(Icons.arrow_back_rounded),
+                            )
+                          : Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                start: AppSpace.sm,
                               ),
-                      )),
-          ),
+                              child: wide
+                                  ? const Center(child: AdminBrandMark())
+                                  : IconButton(
+                                      key: const Key('openNavigationMenu'),
+                                      tooltip: 'Abrir menú de navegación',
+                                      padding: EdgeInsets.zero,
+                                      onPressed: () {
+                                        selectMobileDestination(
+                                          mobileDestinations.length,
+                                        );
+                                      },
+                                      icon: const AdminBrandMark(),
+                                    ),
+                            )),
+                ),
           surfaceTintColor: Colors.transparent,
           backgroundColor: colors.surface,
           foregroundColor: colors.onSurface,
-          title: AnimatedBuilder(
-            animation: _headerController,
-            builder: (context, _) =>
-                Text(_headerController.header?.title ?? defaultTitle),
-          ),
+          title: showCatalogBrand
+              ? const Text(
+                  'Pirry Ledger',
+                  style: AppType.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                )
+              : AnimatedBuilder(
+                  animation: _headerController,
+                  builder: (context, _) =>
+                      Text(_headerController.header?.title ?? defaultTitle),
+                ),
           actions: [
-            AnimatedBuilder(
-              animation: _headerController,
-              builder: (context, _) => Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ...?_headerController.header?.actions,
-                  const SizedBox(width: AppSpace.xs),
-                ],
+            if (!showCatalogBrand)
+              AnimatedBuilder(
+                animation: _headerController,
+                builder: (context, _) => Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ...?_headerController.header?.actions,
+                    const SizedBox(width: AppSpace.xs),
+                  ],
+                ),
               ),
-            ),
             IconButton(
+              style: catalogActionStyle,
               tooltip: 'Notificaciones, $unread sin leer',
               onPressed: () async {
                 ref.invalidate(notificationInboxProvider);
@@ -285,7 +316,9 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 child: const Icon(Icons.notifications_outlined),
               ),
             ),
+            if (showCatalogBrand) const SizedBox(width: AppSpace.sm),
             IconButton(
+              style: catalogActionStyle,
               tooltip: 'Mi cuenta',
               icon: const Icon(Icons.account_circle_outlined),
               onPressed: () async {
@@ -319,7 +352,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 }
               },
             ),
-            const SizedBox(width: AppSpace.xs),
+            if (!showCatalogBrand) const SizedBox(width: AppSpace.xs),
           ],
         ),
         body: Row(
@@ -347,6 +380,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             Expanded(
               child: AdminShellHeaderScope(
                 controller: _headerController,
+                onBack: goBack,
                 child: Center(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1120),
@@ -487,8 +521,8 @@ class _ProfileDetails extends StatelessWidget {
   }
 }
 
-CustomTransitionPage<void> adminPage(GoRouterState state, Widget child) {
-  return CustomTransitionPage<void>(
+CustomTransitionPage<T> adminPage<T>(GoRouterState state, Widget child) {
+  return CustomTransitionPage<T>(
     key: state.pageKey,
     child: child,
     transitionDuration: const Duration(milliseconds: 230),

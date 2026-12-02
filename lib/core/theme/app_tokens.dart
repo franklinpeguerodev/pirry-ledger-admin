@@ -56,6 +56,11 @@ abstract final class AppMotion {
 
 abstract final class AppType {
   static const bodySize = 14.0;
+  static const screenTitle = TextStyle(
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    height: 1.18,
+  );
   static const hero = TextStyle(
     fontSize: 40,
     fontWeight: FontWeight.w800,

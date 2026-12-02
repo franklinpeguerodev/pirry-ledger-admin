@@ -3,7 +3,9 @@ import 'features/debts/presentation/debts_screen.dart';
 import 'features/debts/presentation/debt_detail_screen.dart';
 import 'features/business_days/presentation/business_days_screen.dart';
 import 'features/notifications/presentation/notifications_screen.dart';
+import 'features/products/presentation/product_categories_screen.dart';
 import 'features/reports/presentation/reports_screen.dart';
+import 'providers.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -66,6 +68,17 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/products',
             pageBuilder: (context, state) =>
                 adminPage(state, const ProductsScreen()),
+            routes: [
+              GoRoute(
+                path: 'categories',
+                pageBuilder: (context, state) => adminPage<String>(
+                  state,
+                  ProductCategoriesScreen(
+                    repository: ref.read(productsRepositoryProvider),
+                  ),
+                ),
+              ),
+            ],
           ),
           GoRoute(
             path: '/branches',
