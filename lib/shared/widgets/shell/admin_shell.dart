@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import '../../../features/notifications/notification_providers.dart';
@@ -331,14 +332,14 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 final action = await showDialog<_AccountAction>(
                   context: context,
                   barrierColor: Theme.of(context).colorScheme.scrim
-                      .withValues(alpha: .30),
+                      .withValues(alpha: .64),
                   builder: (context) => Stack(
                     alignment: Alignment.center,
                     children: [
                       Positioned.fill(
                         child: IgnorePointer(
                           child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 0.8, sigmaY: 0.8),
+                            filter: ImageFilter.blur(sigmaX: 3, sigmaY: 3),
                             child: const SizedBox.expand(),
                           ),
                         ),
@@ -430,29 +431,162 @@ class _AccountDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(authControllerProvider);
-    final colors = Theme.of(context).colorScheme;
-    return AlertDialog(
-      backgroundColor: colors.surface,
-      surfaceTintColor: Colors.transparent,
-      elevation: 12,
-      shadowColor: colors.shadow.withValues(alpha: .30),
-      title: const Text('Mi cuenta'),
-      scrollable: true,
-      content: _ProfileDetails(profile: profile),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, _AccountAction.password),
-          child: const Text('Cambiar contraseña'),
+    return LayoutBuilder(
+      builder: (context, constraints) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.md,
+          vertical: AppSpace.lg,
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, _AccountAction.logout),
-          child: const Text('Cerrar sesión'),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: AppColors.clear,
+        elevation: 0,
+        clipBehavior: Clip.antiAlias,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(AppRadius.sheet)),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cerrar'),
+        child: SizedBox(
+          width: math.min(520, constraints.maxWidth - 2 * AppSpace.md),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: math.min(
+                828,
+                math.max(0, constraints.maxHeight - 3 * AppSpace.xl),
+              ),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _AccountHeader(profile: profile),
+                  Padding(
+                    padding: const EdgeInsets.all(AppSpace.md),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        _ProfileDetails(profile: profile),
+                        const SizedBox(height: AppSpace.md),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppColors.surfaceHighest,
+                            foregroundColor: AppColors.onSurface,
+                            minimumSize: const Size.fromHeight(
+                              AppSize.primaryButton,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                          onPressed: () =>
+                              Navigator.pop(context, _AccountAction.password),
+                          icon: const Icon(Icons.key_rounded),
+                          label: const Text('Cambiar contraseña'),
+                        ),
+                        const SizedBox(height: AppSpace.sm),
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.danger,
+                            minimumSize: const Size.fromHeight(
+                              AppSize.primaryButton,
+                            ),
+                            shape: const StadiumBorder(),
+                            side: const BorderSide(color: AppColors.danger),
+                          ),
+                          onPressed: () =>
+                              Navigator.pop(context, _AccountAction.logout),
+                          icon: const Icon(Icons.logout_rounded),
+                          label: const Text('Cerrar sesión'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _AccountHeader extends StatelessWidget {
+  const _AccountHeader({required this.profile});
+
+  final AuthState profile;
+
+  @override
+  Widget build(BuildContext context) {
+    final role = _accountRole(profile.role);
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppColors.primaryContainer, AppColors.surface],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpace.md),
+        child: Row(
+          children: [
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                color: AppColors.brandPanel,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(
+                dimension: AppSize.touchTarget + AppSpace.xs,
+                child: Icon(
+                  Icons.verified_user_outlined,
+                  color: AppColors.onSurface,
+                  size: AppSize.icon,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpace.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Mi cuenta', style: AppType.screenTitle),
+                  const SizedBox(height: AppSpace.xxs),
+                  DecoratedBox(
+                    decoration: const BoxDecoration(
+                      color: AppColors.primaryContainer,
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(AppRadius.pill),
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpace.sm,
+                        vertical: AppSpace.xxs,
+                      ),
+                      child: Text(
+                        role,
+                        style: AppType.body.copyWith(
+                          color: AppColors.danger,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            IconButton(
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.surfaceHighest,
+                foregroundColor: AppColors.onSurface,
+                minimumSize: const Size.square(AppSize.touchTarget),
+                shape: const CircleBorder(),
+              ),
+              tooltip: 'Cerrar cuenta',
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.close_rounded),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -481,51 +615,97 @@ class _ProfileDetails extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final role = switch (profile.role) {
-      'Administrator' => 'Administrador',
-      'Standard' => 'Estándar',
-      final role => role,
-    };
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final (label, value) in [
-          ('Nombre', profile.name),
-          ('Correo electrónico', profile.email),
-          ('Rol', role),
+        for (final (label, value, icon) in [
+          ('Nombre', profile.name, Icons.person_outline_rounded),
+          ('Correo electrónico', profile.email, Icons.mail_outline_rounded),
+          ('Rol', _accountRole(profile.role), Icons.verified_user_outlined),
         ])
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: theme.colorScheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: theme.colorScheme.outlineVariant),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: theme.textTheme.titleSmall),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      value == null || value.trim().isEmpty
-                          ? 'Sin información'
-                          : value,
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            padding: const EdgeInsets.only(bottom: AppSpace.sm),
+            child: _AccountProfileCard(label: label, value: value, icon: icon),
           ),
       ],
     );
   }
 }
+
+class _AccountProfileCard extends StatelessWidget {
+  const _AccountProfileCard({
+    required this.label,
+    required this.value,
+    required this.icon,
+  });
+
+  final String label;
+  final String? value;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: AppColors.surfaceHigh,
+    surfaceTintColor: AppColors.clear,
+    elevation: 0,
+    margin: EdgeInsets.zero,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.sheet)),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpace.md,
+        vertical: AppSpace.sm,
+      ),
+      child: Row(
+        children: [
+          DecoratedBox(
+            decoration: const BoxDecoration(
+              color: AppColors.primaryContainer,
+              shape: BoxShape.circle,
+            ),
+            child: SizedBox.square(
+              dimension: AppSize.shortcutIconBackground,
+              child: Icon(icon, color: AppColors.danger, size: AppSize.icon),
+            ),
+          ),
+          const SizedBox(width: AppSpace.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: AppType.body.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+                SelectionArea(
+                  child: Text(
+                    value == null || value!.trim().isEmpty
+                        ? 'Sin información'
+                        : value!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppType.title,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+String _accountRole(String? role) => switch (role) {
+  'Administrator' => 'Administrador',
+  'Standard' => 'Estándar',
+  null || '' => 'Sin información',
+  final value => value,
+};
 
 CustomTransitionPage<T> adminPage<T>(GoRouterState state, Widget child) {
   return CustomTransitionPage<T>(
