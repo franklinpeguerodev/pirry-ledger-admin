@@ -639,6 +639,24 @@ Al tocar un registro, el detalle muestra la acción, el usuario que actuó, la
 entidad y sus identificadores, la fecha y hora en UTC y los valores anterior y
 nuevo. El historial es de solo lectura y la lista se consulta de 50 en 50.
 
+La vista mantiene la marca del shell fija en la parte superior y muestra debajo
+el título **Auditoría** con una acción para volver a Inicio. La jerarquía tipográfica
+usa los mismos estilos de pantalla, sección y cuerpo que el resto de Admin. Los
+filtros se agrupan en una tarjeta con texto de mayor tamaño y acciones compactas:
+búsqueda de usuario, entidades como opciones
+seleccionables, rango de fechas y acciones **Consultar** y **Limpiar filtros**. El
+selector conserva la búsqueda por nombre o correo y la consulta sigue enviando el
+identificador del usuario al backend. El buscador abre una hoja inferior con
+resultados seleccionables. El estado vacío invita a cambiar la entidad o
+ampliar el rango de fechas. Los filtros y la consulta conservan su comportamiento
+actual.
+
+Verificación del agente del 1 de diciembre de 2026: `flutter analyze --no-pub`
+pasó sin incidencias. Las pruebas Flutter y la revisión en teléfono/tablet,
+orientaciones vertical y horizontal y texto ampliado quedan pendientes para Franklin.
+La referencia no incluye densidad, escala de texto ni ajuste de movimiento; esas
+mediciones también quedan pendientes de la revisión en dispositivo.
+
 ## 10. Actualización por gesto y cambios automáticos
 
 Crear o editar categorías y subcategorías vuelve a consultar el catálogo sin salir de la

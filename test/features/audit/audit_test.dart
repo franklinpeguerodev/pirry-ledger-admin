@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:pirry_ledger_admin/core/theme/app_tokens.dart';
+import 'package:pirry_ledger_admin/core/widgets/app_filter_chip.dart';
 import 'package:pirry_ledger_admin/features/audit/data/audit_models.dart';
 import 'package:pirry_ledger_admin/features/audit/data/audit_repository.dart';
 import 'package:pirry_ledger_admin/features/audit/presentation/audit_screen.dart';
+import 'package:pirry_ledger_admin/features/notifications/notification_providers.dart';
 import 'package:pirry_ledger_admin/features/users/data/users_repository.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 import 'package:pirry_ledger_core/core/http/api_client.dart';
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
+import 'package:pirry_ledger_admin/shared/widgets/admin_theme.dart';
+import 'package:pirry_ledger_admin/shared/widgets/shell/admin_shell.dart';
 
 const _actor = '11111111-1111-4111-8111-111111111111';
 const _entityId = '22222222-2222-4222-8222-222222222222';
@@ -65,8 +71,9 @@ TextButton _paginationButton(WidgetTester tester, String label) =>
 Future<void> _openAudit(
   WidgetTester tester,
   _AuditClient client,
-  Size size,
-) async {
+  Size size, {
+  double textScaleFactor = 1,
+}) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.resetPhysicalSize);
@@ -77,11 +84,35 @@ Future<void> _openAudit(
         auditRepositoryProvider.overrideWithValue(AuditRepository(client)),
         usersRepositoryProvider.overrideWithValue(UsersRepository(client)),
       ],
-      child: const MaterialApp(home: Scaffold(body: AuditScreen())),
+      child: MaterialApp(
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScaleFactor)),
+          child: child!,
+        ),
+        home: const Scaffold(body: AuditScreen()),
+      ),
     ),
   );
   await tester.pumpAndSettle();
 }
+
+GoRouter _auditShellRouter() => GoRouter(
+  initialLocation: '/audit',
+  routes: [
+    ShellRoute(
+      builder: (context, state, child) =>
+          AdminShell(path: state.uri.path, child: child),
+      routes: [
+        GoRoute(
+          path: '/home',
+          builder: (_, _) => const Scaffold(body: Text('Inicio')),
+        ),
+        GoRoute(path: '/audit', builder: (_, _) => const AuditScreen()),
+      ],
+    ),
+  ],
+);
 
 void main() {
   test(
@@ -139,6 +170,173 @@ void main() {
     );
   }
 
+  testWidgets('Los filtros se ajustan al texto ampliado al 200 %', (
+    tester,
+  ) async {
+    await _openAudit(
+      tester,
+      _AuditClient(),
+      const Size(360, 800),
+      textScaleFactor: 2,
+    );
+    expect(find.byKey(const Key('audit-submit-filters')), findsOneWidget);
+    expect(find.byKey(const Key('audit-clear-filters')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('La tarjeta usa texto mayor y acciones compactas', (
+    tester,
+  ) async {
+    await _openAudit(tester, _AuditClient(), const Size(390, 844));
+
+    final heading = tester.widget<Text>(find.text('USUARIO'));
+    final actorLabel = tester.widget<Text>(find.text('Buscar usuario'));
+    final entityChip = tester.widget<AppFilterChip>(
+      find.byKey(const Key('audit-entity-all')),
+    );
+    expect(heading.style?.fontSize, AppType.filter.fontSize);
+    expect(actorLabel.style?.fontSize, AppType.section.fontSize);
+    expect(entityChip.labelStyle?.fontSize, AppType.body.fontSize);
+    expect(
+      tester.getSize(find.byKey(const Key('audit-submit-filters'))).height,
+      lessThan(AppSize.primaryButton),
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('audit-submit-filters'))).height,
+      greaterThanOrEqualTo(AppSize.touchTarget),
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('audit-clear-filters'))).height,
+      lessThan(AppSize.primaryButton),
+    );
+    expect(
+      tester.getSize(find.byKey(const Key('audit-clear-filters'))).height,
+      greaterThanOrEqualTo(AppSize.touchTarget),
+    );
+  });
+
+  testWidgets(
+    'Las opciones de entidad no cambian de posición al seleccionarse',
+    (tester) async {
+      await _openAudit(tester, _AuditClient(), const Size(390, 844));
+
+      const labels = ['Todas', 'Usuario', 'Documento', 'Solicitud de permiso'];
+      Finder chip(String label) => find.widgetWithText(ChoiceChip, label);
+      final initialPositions = {
+        for (final label in labels) label: tester.getTopLeft(chip(label)),
+      };
+      expect(initialPositions['Documento']!.dy, initialPositions['Todas']!.dy);
+
+      await tester.tap(chip('Documento'));
+      await tester.pumpAndSettle();
+      for (final label in labels) {
+        expect(tester.getTopLeft(chip(label)), initialPositions[label]);
+      }
+
+      await tester.tap(chip('Solicitud de permiso'));
+      await tester.pumpAndSettle();
+      for (final label in labels) {
+        expect(tester.getTopLeft(chip(label)), initialPositions[label]);
+      }
+    },
+  );
+
+  testWidgets('Auditoría conserva la marca y vuelve a Inicio desde el título', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final client = _AuditClient();
+    final navigation = _auditShellRouter();
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          auditRepositoryProvider.overrideWithValue(AuditRepository(client)),
+          usersRepositoryProvider.overrideWithValue(UsersRepository(client)),
+          notificationInboxProvider.overrideWith((ref) async => []),
+        ],
+        child: MaterialApp.router(
+          theme: adminTheme(),
+          routerConfig: navigation,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pirry Ledger'), findsOneWidget);
+    expect(find.byKey(const Key('backToMainMenu')), findsOneWidget);
+    expect(find.text('Auditoría'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('backToMainMenu')));
+    await tester.pumpAndSettle();
+    expect(find.text('Inicio'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('El filtro de usuario cubre el menú lateral en tablet', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1024, 768);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final navigation = _auditShellRouter();
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          auditRepositoryProvider.overrideWithValue(
+            AuditRepository(_AuditClient()),
+          ),
+          usersRepositoryProvider.overrideWithValue(
+            UsersRepository(_AuditClient()),
+          ),
+          notificationInboxProvider.overrideWith((ref) async => []),
+        ],
+        child: MaterialApp.router(
+          theme: adminTheme(),
+          routerConfig: navigation,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(NavigationRail), findsOneWidget);
+
+    await tester.tap(find.text('Buscar usuario'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(NavigationRail), findsOneWidget);
+    final barriers = find.byType(ModalBarrier);
+    expect(barriers, findsWidgets);
+    expect(tester.getRect(barriers.last).width, closeTo(1024, 1));
+    expect(find.text('Filtrar por usuario'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final size in [
+    const Size(360, 800),
+    const Size(800, 1280),
+    const Size(1280, 800),
+  ]) {
+    testWidgets(
+      'Los filtros de auditoría se adaptan a ${size.width} × ${size.height}',
+      (tester) async {
+        await _openAudit(tester, _AuditClient(), size);
+        expect(find.byKey(const Key('audit-filters-panel')), findsOneWidget);
+        expect(find.text('USUARIO'), findsOneWidget);
+        expect(find.text('ENTIDAD'), findsOneWidget);
+        expect(find.text('FECHAS'), findsOneWidget);
+        expect(find.text('Desde'), findsOneWidget);
+        expect(find.text('Hasta'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('La consulta usa el desplazamiento de la página siguiente', (
     tester,
   ) async {
@@ -166,7 +364,12 @@ void main() {
   ) async {
     final client = _AuditClient()..emptyFirstPage = true;
     await _openAudit(tester, client, const Size(390, 844));
-    expect(find.text('No hay registros para esta consulta.'), findsOneWidget);
+    expect(find.text('No hay registros para esta consulta'), findsOneWidget);
+    expect(
+      find.text('Prueba con otra entidad o amplía el rango de fechas.'),
+      findsOneWidget,
+    );
+    expect(find.byIcon(Icons.history_rounded), findsOneWidget);
     expect(_paginationButton(tester, 'Anterior').onPressed, isNull);
     expect(_paginationButton(tester, 'Siguiente').onPressed, isNotNull);
   });
@@ -178,9 +381,7 @@ void main() {
     await _openAudit(tester, client, const Size(390, 844));
     await tester.tap(find.text('Siguiente'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<AuditEntity>));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Documento').last);
+    await tester.tap(find.byKey(const Key('audit-entity-Document')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Consultar'));
     await tester.pumpAndSettle();
@@ -195,7 +396,13 @@ void main() {
     await _openAudit(tester, client, const Size(390, 844));
     await tester.tap(find.text('Buscar usuario'));
     await tester.pumpAndSettle();
-    final search = find.byType(TextField);
+    expect(find.text('Filtrar por usuario'), findsOneWidget);
+    final closeButton = find.byKey(const Key('audit-user-picker-close'));
+    expect(closeButton, findsOneWidget);
+    expect(tester.getTopLeft(closeButton).dy, greaterThan(200));
+    final search = find.byKey(const Key('audit-user-search-field'));
+    expect(search, findsOneWidget);
+    expect(tester.getSize(search).height, AppSize.auditUserSearchFieldHeight);
     await tester.enterText(search, 'PÉREZ');
     await tester.pumpAndSettle();
     expect(find.text('Ana Pérez'), findsOneWidget);
