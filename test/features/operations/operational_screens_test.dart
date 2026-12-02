@@ -16,6 +16,7 @@ import 'package:pirry_ledger_admin/features/notifications/notification_providers
 import 'package:pirry_ledger_admin/providers.dart';
 import 'package:pirry_ledger_admin/core/widgets/app_card.dart';
 import 'package:pirry_ledger_admin/core/widgets/status_chip.dart';
+import 'package:pirry_ledger_admin/core/theme/app_tokens.dart';
 
 import 'operation_fixtures.dart';
 
@@ -163,6 +164,123 @@ Future<void> selectBranch(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets('Solicita una sucursal antes de consultar la jornada', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      app(days: Days(), child: const BusinessDaysScreen()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('SUCURSAL'), findsOneWidget);
+    expect(find.text('Elige una sucursal'), findsOneWidget);
+    expect(find.byTooltip('Actualizar jornada'), findsOneWidget);
+  });
+
+  testWidgets('La jornada cerrada muestra su estado y copia del cierre', (
+    tester,
+  ) async {
+    final days = Days()..open = false;
+    await tester.pumpWidget(app(days: days, child: const BusinessDaysScreen()));
+    await tester.pumpAndSettle();
+    await selectBranch(tester);
+
+    expect(find.text('Jornada cerrada'), findsOneWidget);
+    final closedStatusFinder = find.byKey(const Key('closedBusinessDayStatus'));
+    final closedStatus = tester.widget<DecoratedBox>(closedStatusFinder);
+    expect(
+      (closedStatus.decoration as BoxDecoration).color,
+      AppColors.brandPanelControl,
+    );
+    final closedLabel = tester.widget<Text>(
+      find.descendant(
+        of: closedStatusFinder,
+        matching: find.text('Jornada cerrada'),
+      ),
+    );
+    expect(closedLabel.style?.color, AppColors.onSurface);
+    expect(
+      find.descendant(
+        of: closedStatusFinder,
+        matching: find.byIcon(Icons.lock_outline_rounded),
+      ),
+      findsOneWidget,
+    );
+    final date = tester.widget<Text>(find.text('2026-11-27'));
+    expect(date.style?.fontSize, AppType.dateTitle.fontSize);
+    final dateHeading = find
+        .ancestor(of: find.text('2026-11-27'), matching: find.byType(Column))
+        .first;
+    expect(
+      find.descendant(of: dateHeading, matching: find.text('Jornada')),
+      findsOneWidget,
+    );
+    final openTimeIcon = find.byIcon(Icons.schedule_outlined);
+    final openTimeAvatar = tester.widget<CircleAvatar>(
+      find.ancestor(of: openTimeIcon, matching: find.byType(CircleAvatar)),
+    );
+    expect(openTimeAvatar.foregroundColor, AppColors.danger);
+    expect(find.text('Último cierre'), findsOneWidget);
+    expect(find.text('Cerrada por'), findsOneWidget);
+    expect(find.text('Copia guardada del último cierre'), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.text('Copia guardada del último cierre'),
+        matching: find.byType(AppCard),
+      ),
+      findsNothing,
+    );
+    expect(find.text('Ventas'), findsOneWidget);
+    expect(find.text('RD\$ 150.00'), findsOneWidget);
+    final sales = tester.widget<SelectableText>(
+      find.byWidgetPredicate(
+        (widget) => widget is SelectableText && widget.data == 'RD\$ 150.00',
+      ),
+    );
+    expect(sales.style?.fontSize, AppType.section.fontSize);
+    expect(
+      find.widgetWithText(FilledButton, 'Reabrir jornada'),
+      findsOneWidget,
+    );
+    expect(find.text('Ver facturas de la jornada'), findsOneWidget);
+  });
+
+  for (final (size, textScale) in [
+    (const Size(360, 800), 1.0),
+    (const Size(360, 800), 2.0),
+    (const Size(800, 1280), 2.0),
+    (const Size(1280, 800), 2.0),
+  ]) {
+    testWidgets('La jornada cerrada se adapta a $size con texto $textScale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final days = Days()..open = false;
+      await tester.pumpWidget(
+        app(
+          days: days,
+          child: const BusinessDaysScreen(),
+          textScale: textScale,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await selectBranch(tester);
+      await tester.ensureVisible(
+        find.widgetWithText(FilledButton, 'Reabrir jornada'),
+      );
+
+      expect(tester.takeException(), isNull);
+      expect(
+        find.widgetWithText(FilledButton, 'Reabrir jornada').hitTestable(),
+        findsOneWidget,
+      );
+    });
+  }
+
   for (final size in [
     const Size(360, 800),
     const Size(800, 1280),
@@ -381,6 +499,36 @@ void main() {
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(find.text('Jornada cerrada'), findsOneWidget);
+    await tester.ensureVisible(
+      find.widgetWithText(FilledButton, 'Reabrir jornada'),
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Reabrir jornada'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    final barrier = tester.widget<ModalBarrier>(find.byType(ModalBarrier).last);
+    final confirmationElement = find.byKey(
+      const Key('reopenBusinessDayConfirmationCopy'),
+    );
+    expect(
+      barrier.color,
+      Theme.of(tester.element(confirmationElement)).colorScheme.scrim
+          .withValues(alpha: .64),
+    );
+    expect(barrier.dismissible, false);
+    expect(
+      tester.widget<BottomSheet>(find.byType(BottomSheet)).enableDrag,
+      false,
+    );
+    final confirmationCopy = tester.widget<Text>(confirmationElement);
+    expect(
+      confirmationCopy.textSpan!.toPlainText(),
+      'Se reabrirá la jornada 2026-11-27. Su cierre anterior seguirá visible como copia informativa.',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Cancelar'));
+    await tester.pumpAndSettle();
+    expect(days.reopened, false);
+    expect(find.text('Jornada cerrada'), findsOneWidget);
+
     await tester.ensureVisible(
       find.widgetWithText(FilledButton, 'Reabrir jornada'),
     );

@@ -39,6 +39,7 @@ abstract final class AppSpace {
 }
 
 abstract final class AppSize {
+  static const screenContentMaxWidth = 720.0;
   static const touchTarget = 48.0;
   static const primaryButton = 56.0;
   static const icon = 24.0;
@@ -71,6 +72,12 @@ abstract final class AppType {
     fontSize: 22,
     fontWeight: FontWeight.w700,
     height: 1.18,
+  );
+  static const dateTitle = TextStyle(
+    fontSize: 28,
+    fontWeight: FontWeight.w800,
+    height: 1.15,
+    fontFeatures: [FontFeature.tabularFigures()],
   );
   static const section = TextStyle(
     fontSize: 16,

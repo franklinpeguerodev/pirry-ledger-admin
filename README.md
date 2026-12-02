@@ -459,6 +459,15 @@ de una revisión. Cambiar de sucursal, actualizar o iniciar otro intento descart
 lista anterior. Un cierre confirmado elimina los bloqueos. Si faltan detalles válidos,
 se conserva el mensaje sin reconstruir ni mostrar una lista parcial.
 
+La vista usa el selector de sucursal en una cápsula, una tarjeta destacada con la fecha
+y el estado confirmado, y filas para la apertura, el límite de emisión y el último
+cierre. Las acciones para cerrar o reabrir y revisar las facturas tienen objetivos
+amplios. La copia del cierre conserva sus importes y se muestra también después de
+reabrir; seleccionar una sucursal sigue consultando su jornada automáticamente.
+La confirmación de reapertura usa una hoja inferior con el estilo de Nueva categoría:
+presenta la fecha y la copia informativa, y requiere elegir Cancelar o Confirmar. No se
+cierra al tocar fuera ni al arrastrarla, y respeta la preferencia de movimiento reducido.
+
 Ver facturas de la jornada filtra por su identificador y sucursal para revisar los
 registros involucrados. El cierre guardado se muestra como copia, incluida su
 condición informativa cuando la jornada se reabre.
@@ -852,3 +861,15 @@ la sección 9.
   del menú y comprobar en tablet vertical y horizontal el acceso a las seis
   secciones, el cierre con Atrás y el regreso a Inicio. Desde 840 dp, los accesos
   están disponibles en el rail y el modal se puede revisar en la vista previa.
+- **1 de diciembre de 2026 (agente).** Se actualizó la vista de Jornadas con
+  cabecera de marca, selector de sucursal en cápsula, estado y fecha destacados,
+  metadatos de apertura/cierre y presentación de la copia financiera. Se
+  conservaron la consulta automática al seleccionar sucursal y las operaciones
+  confirmadas por el servidor. Después se añadió la hoja inferior de reapertura con
+  el estilo de Nueva categoría. `flutter analyze --no-pub` terminó con
+  `No issues found!`. Se añadieron pruebas para el estado sin sucursal, el cierre
+  guardado, el estilo y la cancelación de la reapertura, y tamaños de teléfono/tablet
+  con texto al 100 % y 200 %; Franklin tiene pendiente ejecutarlas. Las vistas previas
+  están declaradas, pero su inspección interactiva y la revisión en dispositivo/tablet
+  quedan pendientes. Las capturas de referencia no indican densidad ni escala de texto;
+  no se infirieron medidas dp a partir de ellas.
