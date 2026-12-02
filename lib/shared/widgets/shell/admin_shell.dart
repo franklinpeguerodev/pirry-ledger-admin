@@ -125,9 +125,11 @@ class _AdminShellState extends ConsumerState<AdminShell> {
             .length ??
         0;
     final colors = Theme.of(context).colorScheme;
-    final showCatalogBrand =
-        path == '/products' || path == '/products/categories';
-    final catalogActionStyle = showCatalogBrand
+    final showBrandedHeader =
+        path == '/products' ||
+        path == '/products/categories' ||
+        path == '/branches';
+    final brandedActionStyle = showBrandedHeader
         ? IconButton.styleFrom(
             backgroundColor: AppColors.surface,
             minimumSize: const Size.square(AppSize.touchTarget),
@@ -222,19 +224,19 @@ class _AdminShellState extends ConsumerState<AdminShell> {
       child: Scaffold(
         appBar: AppBar(
           automaticallyImplyLeading: false,
-          toolbarHeight: showCatalogBrand
+          toolbarHeight: showBrandedHeader
               ? AppSize.touchTarget + AppSpace.md
               : null,
-          titleSpacing: showCatalogBrand ? AppSpace.xs : null,
-          actionsPadding: showCatalogBrand
+          titleSpacing: showBrandedHeader ? AppSpace.xs : null,
+          actionsPadding: showBrandedHeader
               ? const EdgeInsetsDirectional.only(end: AppSpace.screen)
               : null,
-          leadingWidth: showCatalogBrand
+          leadingWidth: showBrandedHeader
               ? AppSize.touchTarget + AppSpace.screen
               : secondaryDestination
               ? null
               : AppSize.touchTarget + AppSpace.sm,
-          leading: showCatalogBrand
+          leading: showBrandedHeader
               ? const Padding(
                   padding: EdgeInsetsDirectional.only(start: AppSpace.screen),
                   child: Center(child: AdminBrandMark()),
@@ -276,7 +278,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
           surfaceTintColor: Colors.transparent,
           backgroundColor: colors.surface,
           foregroundColor: colors.onSurface,
-          title: showCatalogBrand
+          title: showBrandedHeader
               ? const Text(
                   'Pirry Ledger',
                   style: AppType.title,
@@ -289,7 +291,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                       Text(_headerController.header?.title ?? defaultTitle),
                 ),
           actions: [
-            if (!showCatalogBrand)
+            if (!showBrandedHeader)
               AnimatedBuilder(
                 animation: _headerController,
                 builder: (context, _) => Row(
@@ -301,7 +303,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 ),
               ),
             IconButton(
-              style: catalogActionStyle,
+              style: brandedActionStyle,
               tooltip: 'Notificaciones, $unread sin leer',
               onPressed: () async {
                 ref.invalidate(notificationInboxProvider);
@@ -316,9 +318,9 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 child: const Icon(Icons.notifications_outlined),
               ),
             ),
-            if (showCatalogBrand) const SizedBox(width: AppSpace.sm),
+            if (showBrandedHeader) const SizedBox(width: AppSpace.sm),
             IconButton(
-              style: catalogActionStyle,
+              style: brandedActionStyle,
               tooltip: 'Mi cuenta',
               icon: const Icon(Icons.account_circle_outlined),
               onPressed: () async {
@@ -352,7 +354,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
                 }
               },
             ),
-            if (!showCatalogBrand) const SizedBox(width: AppSpace.xs),
+            if (!showBrandedHeader) const SizedBox(width: AppSpace.xs),
           ],
         ),
         body: Row(

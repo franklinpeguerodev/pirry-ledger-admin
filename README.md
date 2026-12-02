@@ -511,7 +511,11 @@ cambio al backend. La lista se recarga después de que el servidor confirma la o
   antes de guardar. Si el servidor confirma el alta y se interrumpe la actualización
   de la disponibilidad o de la foto, **Guardar** reintenta el paso pendiente
   con el producto ya creado.
-- **Sucursales:** lista, creación con nombre y dirección, y edición.
+- **Sucursales:** desde **Más → Sucursales**, consulta el total de sucursales
+  físicas activas y elige **Todas** o una sucursal para filtrar la lista. Usa
+  **Nueva sucursal** para registrar nombre y dirección. El lápiz permite editar
+  esos datos y cambiar el estado. La tarjeta refleja los cambios al guardar
+  cuando el servidor confirma la operación.
 
 ### 9.6 Notificaciones
 
