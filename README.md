@@ -244,6 +244,7 @@ de entrada accesibles, sin escribir ni enviar credenciales.
 | `/debts` y `/debts/:id` | Deudas y detalle | Barra inferior |
 | `/reports` | Reportes | Barra inferior |
 | `/users`, `/products`, `/branches`, `/business-days`, `/permissions`, `/audit` | Usuarios, Productos, Sucursales, Jornadas, Permisos y Auditoría | Menú Más |
+| `/products/categories` | Categorías y subcategorías | Productos → Categorías |
 | `/change-password` | Cambio de contraseña | Mi cuenta → Cambiar contraseña |
 | `/notifications` | Notificaciones | Campana del panel |
 | `/blocked` | Pantalla de bloqueo | Ruta registrada; hoy ningún flujo la abre (sección 14) |
@@ -504,6 +505,12 @@ cambio al backend. La lista se recarga después de que el servidor confirma la o
 - **Productos:** lista de productos y categorías; crear y editar categorías y
   subcategorías; crear y editar productos (nombre, descripción, precio y subcategoría);
   activar o desactivar productos; y gestionar la foto (sección 9.7).
+  En **Categorías**, expande una tarjeta para ver su conteo, editar sus subcategorías
+  o volver a **Productos** con el filtro aplicado mediante **Ver productos**.
+  En **Nuevo producto**, puedes seleccionar una foto y elegir la disponibilidad
+  antes de guardar. Si el servidor confirma el alta y se interrumpe la actualización
+  de la disponibilidad o de la foto, **Guardar** reintenta el paso pendiente
+  con el producto ya creado.
 - **Sucursales:** lista, creación con nombre y dirección, y edición.
 
 ### 9.6 Notificaciones
