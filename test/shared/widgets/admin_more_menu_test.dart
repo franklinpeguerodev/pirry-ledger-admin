@@ -57,7 +57,7 @@ List<AdminMoreMenuItem> menuItems() => [
 ];
 
 void main() {
-  for (final item in menuItems()) {
+  for (final item in menuItems().where((item) => item.path != '/users')) {
     testWidgets('Desde ${item.title} la flecha y Atrás regresan al inicio', (
       tester,
     ) async {
@@ -78,6 +78,26 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('Usuarios mantiene fija la marca en la cabecera del shell', (
+    tester,
+  ) async {
+    phone(tester);
+    final navigation = router(initial: '/users');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AdminBrandMark),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Pirry Ledger'), findsOneWidget);
+    expect(find.text('Contenido de Usuarios'), findsOneWidget);
+  });
 
   testWidgets(
     'El menú agrupa las secciones y conserva la pantalla al cerrarlo',

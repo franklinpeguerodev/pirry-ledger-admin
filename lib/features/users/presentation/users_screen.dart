@@ -116,6 +116,46 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
     }
   }
 
+  Future<void> _showUserActions(ListedUser user) async {
+    final action = await showModalBottomSheet<_UserAction>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: true,
+      enableDrag: true,
+      showDragHandle: false,
+      barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .64),
+      backgroundColor: AppColors.surfaceHigh,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
+        ),
+      ),
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (sheetContext) => _UserActionsSheet(
+        user: user,
+        onSelected: (value) => Navigator.of(sheetContext).pop(value),
+      ),
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _UserAction.changeRole:
+        await _changeRole(user);
+      case _UserAction.forceReset:
+        await _forceReset(user);
+      case _UserAction.unlock:
+        await _unlock(user);
+      case _UserAction.assignBranch:
+        await _assignBranch(user);
+      case _UserAction.toggleActive:
+        await _toggleActive(user);
+    }
+  }
+
   Future<List<Branch>> _loadBranchOptions() async {
     try {
       return await ref.read(branchesRepositoryProvider).list();
@@ -125,75 +165,49 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
   }
 
   Future<void> _createUser() async {
-    final nameCtrl = TextEditingController();
-    final emailCtrl = TextEditingController();
-    final passCtrl = TextEditingController();
-    String? branchId;
     final branches = await _loadBranchOptions();
     if (!mounted) return;
-    final ok = await showDialog<bool>(
+    final form = await showModalBottomSheet<_NewUserFormData>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSt) => AlertDialog(
-          title: const Text('Nuevo usuario estandar'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Nombre'),
-              ),
-              TextField(
-                controller: emailCtrl,
-                decoration: const InputDecoration(labelText: 'Email'),
-              ),
-              TextField(
-                controller: passCtrl,
-                decoration: const InputDecoration(labelText: 'Contrasena'),
-                obscureText: true,
-              ),
-              DropdownButton<String>(
-                value: branchId,
-                hint: const Text('Sucursal'),
-                items: branches
-                    .map(
-                      (b) => DropdownMenuItem(value: b.id, child: Text(b.name)),
-                    )
-                    .toList(),
-                onChanged: (v) => setSt(() => branchId = v),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Crear'),
-            ),
-          ],
+      useRootNavigator: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: true,
+      enableDrag: true,
+      showDragHandle: false,
+      barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .64),
+      backgroundColor: AppColors.surfaceHigh,
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(AppRadius.sheet),
         ),
       ),
+      sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
+          ? AnimationStyle.noAnimation
+          : null,
+      builder: (sheetContext) => _CreateUserSheet(
+        branches: branches,
+        onCancel: () => Navigator.of(sheetContext).pop(),
+        onCreate: (form) => Navigator.of(sheetContext).pop(form),
+      ),
     );
-    if (ok != true) return;
+    if (!mounted || form == null) return;
+    final branchId = form.branchId;
     if (branchId == null) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Selecciona una sucursal.')),
-        );
-      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Selecciona una sucursal.')));
       return;
     }
     try {
       await ref
           .read(usersRepositoryProvider)
           .createUser(
-            name: nameCtrl.text.trim(),
-            email: emailCtrl.text.trim(),
-            password: passCtrl.text,
-            branchId: branchId!,
+            name: form.name.trim(),
+            email: form.email.trim(),
+            password: form.password,
+            branchId: branchId,
           );
       await _load();
     } catch (e) {
@@ -292,6 +306,12 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final summary = !_loading && _error == null
+        ? _usersSummaryLabel(_users)
+        : null;
+    final onBack =
+        AdminShellHeaderScope.backActionOf(context) ??
+        () => Navigator.of(context).maybePop();
     return AdminShellPage(
       title: 'Usuarios',
       floatingActionButton: FloatingActionButton.extended(
@@ -299,83 +319,664 @@ class _UsersScreenState extends ConsumerState<UsersScreen> {
         icon: const Icon(Icons.person_add_alt_1_rounded),
         label: const Text('Nuevo usuario'),
       ),
-      body: RefreshableBody(
-        onRefresh: _load,
-        child: _loading
-            ? const RefreshPlaceholder(
-                child: Center(child: CircularProgressIndicator()),
-              )
-            : _error != null
-            ? RefreshPlaceholder(
-                child: Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error!),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _load,
-                        child: const Text('Reintentar'),
-                      ),
-                    ],
-                  ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSize.screenContentMaxWidth,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.screen,
+                  AppSpace.sm,
+                  AppSpace.screen,
+                  AppSpace.md,
                 ),
-              )
-            : _users.isEmpty
-            ? const RefreshPlaceholder(
-                child: Center(child: Text('Sin usuarios.')),
-              )
-            : RefreshIndicator(
-                onRefresh: _load,
-                child: ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
-                  separatorBuilder: (context, index) =>
-                      const SizedBox(height: AppSpace.sm),
-                  itemCount: _users.length,
-                  itemBuilder: (ctx, i) {
-                    final u = _users[i];
-                    return _UserCard(
-                      user: u,
-                      actions: PopupMenuButton<String>(
-                        tooltip: 'Acciones de usuario',
-                        onSelected: (value) {
-                          if (value == 'role') _changeRole(u);
-                          if (value == 'toggle') _toggleActive(u);
-                          if (value == 'reset') _forceReset(u);
-                          if (value == 'unlock') _unlock(u);
-                          if (value == 'assign') _assignBranch(u);
-                        },
-                        itemBuilder: (ctx) => [
-                          const PopupMenuItem(
-                            value: 'role',
-                            child: Text('Cambiar rol'),
+                child: _UsersHeading(summary: summary, onBack: onBack),
+              ),
+              Expanded(
+                child: RefreshableBody(
+                  onRefresh: _load,
+                  child: _loading
+                      ? const RefreshPlaceholder(
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : _error != null
+                      ? RefreshPlaceholder(
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!),
+                                const SizedBox(height: AppSpace.sm),
+                                FilledButton(
+                                  onPressed: _load,
+                                  child: const Text('Reintentar'),
+                                ),
+                              ],
+                            ),
                           ),
-                          PopupMenuItem(
-                            value: 'toggle',
-                            child: Text(u.active ? 'Desactivar' : 'Reactivar'),
+                        )
+                      : _users.isEmpty
+                      ? const RefreshPlaceholder(
+                          child: Center(child: Text('Sin usuarios.')),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(
+                            AppSpace.screen,
+                            AppSpace.xs,
+                            AppSpace.screen,
+                            88,
                           ),
-                          const PopupMenuItem(
-                            value: 'reset',
-                            child: Text('Forzar restablecimiento'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'unlock',
-                            child: Text('Desbloquear'),
-                          ),
-                          const PopupMenuItem(
-                            value: 'assign',
-                            child: Text('Asignar sucursal'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: AppSpace.sm),
+                          itemCount: _users.length,
+                          itemBuilder: (ctx, i) {
+                            final user = _users[i];
+                            return _UserCard(
+                              user: user,
+                              actions: IconButton(
+                                tooltip: 'Acciones de usuario',
+                                onPressed: () => _showUserActions(user),
+                                style: IconButton.styleFrom(
+                                  backgroundColor: AppColors.surfaceHigh,
+                                  minimumSize: const Size.square(
+                                    AppSize.touchTarget,
+                                  ),
+                                  shape: const CircleBorder(),
+                                ),
+                                icon: const Icon(Icons.more_vert_rounded),
+                              ),
+                            );
+                          },
+                        ),
                 ),
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
 }
+
+class _UsersHeading extends StatelessWidget {
+  const _UsersHeading({required this.summary, required this.onBack});
+
+  final String? summary;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: AppSpace.sm,
+    children: [
+      IconButton.filledTonal(
+        key: const Key('backToMainMenu'),
+        tooltip: 'Volver',
+        onPressed: onBack,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.onSurface,
+          minimumSize: const Size.square(AppSize.touchTarget),
+        ),
+        icon: const Icon(Icons.arrow_back_rounded),
+      ),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Semantics(
+              header: true,
+              child: const Text('Usuarios', style: AppType.screenTitle),
+            ),
+            if (summary case final value?)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpace.xxs),
+                child: Text(
+                  value,
+                  style: AppType.body.copyWith(
+                    color: AppColors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+String _usersSummaryLabel(List<ListedUser> users) {
+  final activeCount = users.where((user) => user.active).length;
+  final totalLabel = users.length == 1 ? 'usuario' : 'usuarios';
+  final activeLabel = activeCount == 1 ? 'activo' : 'activos';
+  return '${users.length} $totalLabel · $activeCount $activeLabel';
+}
+
+class _NewUserFormData {
+  const _NewUserFormData({
+    required this.name,
+    required this.email,
+    required this.password,
+    required this.branchId,
+  });
+
+  final String name;
+  final String email;
+  final String password;
+  final String? branchId;
+}
+
+class _CreateUserSheet extends StatefulWidget {
+  const _CreateUserSheet({
+    required this.branches,
+    required this.onCancel,
+    required this.onCreate,
+  });
+
+  final List<Branch> branches;
+  final VoidCallback onCancel;
+  final ValueChanged<_NewUserFormData> onCreate;
+
+  @override
+  State<_CreateUserSheet> createState() => _CreateUserSheetState();
+}
+
+class _CreateUserSheetState extends State<_CreateUserSheet> {
+  final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _passwordController = TextEditingController();
+  String? _branchId;
+  bool _obscurePassword = true;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
+  }
+
+  void _submit() => widget.onCreate(
+    _NewUserFormData(
+      name: _nameController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+      branchId: _branchId,
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    return SafeArea(
+      top: false,
+      child: AnimatedPadding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        duration: reduceMotion
+            ? AppMotion.disabled
+            : const Duration(milliseconds: 180),
+        curve: AppMotion.easing,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpace.screen,
+              0,
+              AppSpace.screen,
+              AppSpace.md,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.xs,
+              children: [
+                Center(
+                  child: Container(
+                    width: AppSpace.xl + AppSpace.xs,
+                    height: AppSpace.xxs,
+                    decoration: const BoxDecoration(
+                      color: AppColors.surfaceHighest,
+                      borderRadius: BorderRadius.all(
+                        Radius.circular(AppRadius.pill),
+                      ),
+                    ),
+                  ),
+                ),
+                Row(
+                  spacing: AppSpace.sm,
+                  children: [
+                    const CircleAvatar(
+                      radius: AppSize.touchTarget / 2,
+                      backgroundColor: AppColors.surfaceHighest,
+                      foregroundColor: AppColors.primary,
+                      child: Icon(Icons.person_add_alt_1_rounded),
+                    ),
+                    Expanded(
+                      child: Semantics(
+                        header: true,
+                        child: Text(
+                          'Nuevo usuario estándar',
+                          style: AppType.title.copyWith(
+                            fontSize:
+                                (AppType.section.fontSize ?? AppType.bodySize) +
+                                AppSpace.xxs,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: AppSpace.sm,
+                  children: [
+                    _LabeledUserInput(
+                      label: 'NOMBRE',
+                      child: TextField(
+                        controller: _nameController,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        style: AppType.body,
+                        decoration: _newUserInputDecoration('Nombre'),
+                      ),
+                    ),
+                    _LabeledUserInput(
+                      label: 'EMAIL',
+                      child: TextField(
+                        controller: _emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        style: AppType.body,
+                        decoration: _newUserInputDecoration('Email'),
+                      ),
+                    ),
+                    _LabeledUserInput(
+                      label: 'CONTRASEÑA',
+                      child: TextField(
+                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        textInputAction: TextInputAction.done,
+                        style: AppType.body,
+                        decoration: _newUserInputDecoration('Contraseña')
+                            .copyWith(
+                              suffixIcon: IconButton(
+                                tooltip: _obscurePassword
+                                    ? 'Mostrar contraseña'
+                                    : 'Ocultar contraseña',
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                                icon: Icon(
+                                  _obscurePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
+                      ),
+                    ),
+                    _LabeledUserInput(
+                      label: 'SUCURSAL',
+                      child: DropdownButtonFormField<String>(
+                        initialValue: _branchId,
+                        isExpanded: true,
+                        hint: const Text('Seleccionar sucursal'),
+                        style: AppType.body.copyWith(
+                          color: AppColors.onSurface,
+                        ),
+                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                        decoration: _newUserInputDecoration('').copyWith(
+                          prefixIcon: const Icon(
+                            Icons.store_outlined,
+                            color: AppColors.primary,
+                          ),
+                          contentPadding: const EdgeInsetsDirectional.only(
+                            end: AppSpace.md,
+                          ),
+                        ),
+                        items: widget.branches
+                            .map(
+                              (branch) => DropdownMenuItem(
+                                value: branch.id,
+                                child: Text(branch.name),
+                              ),
+                            )
+                            .toList(),
+                        onChanged: (value) => setState(() => _branchId = value),
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  spacing: AppSpace.sm,
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: TextButton(
+                        onPressed: widget.onCancel,
+                        style: TextButton.styleFrom(
+                          backgroundColor: AppColors.surfaceHighest,
+                          foregroundColor: AppColors.onSurface,
+                          minimumSize: const Size(
+                            AppSize.touchTarget,
+                            AppSize.primaryButton,
+                          ),
+                          shape: const StadiumBorder(),
+                          textStyle: AppType.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Cancelar'),
+                      ),
+                    ),
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton(
+                        onPressed: _submit,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(
+                            AppSize.touchTarget,
+                            AppSize.primaryButton,
+                          ),
+                          textStyle: AppType.body.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        child: const Text('Crear'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LabeledUserInput extends StatelessWidget {
+  const _LabeledUserInput({required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: AppSpace.xxs,
+    children: [
+      Text(
+        label,
+        style: AppType.body.copyWith(
+          color: AppColors.onSurfaceVariant,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      child,
+    ],
+  );
+}
+
+InputDecoration _newUserInputDecoration(String hint) => InputDecoration(
+  hintText: hint,
+  hintStyle: AppType.body.copyWith(
+    color: AppColors.onSurfaceVariant,
+    fontWeight: FontWeight.w500,
+  ),
+  filled: true,
+  fillColor: AppColors.surfaceHighest,
+  constraints: const BoxConstraints(minHeight: AppSize.touchTarget),
+  contentPadding: const EdgeInsets.symmetric(
+    horizontal: AppSpace.lg,
+    vertical: AppSpace.xs,
+  ),
+  border: const OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+    borderSide: BorderSide.none,
+  ),
+  enabledBorder: const OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+    borderSide: BorderSide.none,
+  ),
+  focusedBorder: const OutlineInputBorder(
+    borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+    borderSide: BorderSide(color: AppColors.primary, width: 2),
+  ),
+);
+
+@Preview(name: 'Crear usuario estándar', size: Size(390, 900))
+Widget createUserSheetPreview() => MaterialApp(
+  theme: adminTheme(),
+  home: Scaffold(
+    backgroundColor: AppColors.surfaceHigh,
+    body: _CreateUserSheet(
+      branches: const [
+        Branch(
+          id: 'preview',
+          name: 'Sucursal principal',
+          address: '',
+          isAll: false,
+          active: true,
+        ),
+      ],
+      onCancel: () {},
+      onCreate: (_) {},
+    ),
+  ),
+);
+
+enum _UserAction { changeRole, forceReset, unlock, assignBranch, toggleActive }
+
+class _UserActionsSheet extends StatelessWidget {
+  const _UserActionsSheet({required this.user, required this.onSelected});
+
+  final ListedUser user;
+  final ValueChanged<_UserAction> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final name = user.name.isEmpty ? 'Sin nombre' : user.name;
+    final isAdministrator = user.isAdministrator;
+    final toggleColor = user.active ? AppColors.danger : AppColors.success;
+    final toggleBackground = Color.alphaBlend(
+      toggleColor.withValues(alpha: .16),
+      AppColors.surfaceHigh,
+    );
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpace.screen,
+          AppSpace.xs,
+          AppSpace.screen,
+          AppSpace.sm,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: AppSpace.xl + AppSpace.xs,
+                  height: AppSpace.xxs,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surfaceHighest,
+                    borderRadius: BorderRadius.all(
+                      Radius.circular(AppRadius.pill),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpace.sm),
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: AppSize.touchTarget / 2,
+                    backgroundColor: AppColors.surfaceHighest,
+                    foregroundColor: AppColors.primary,
+                    child: Icon(
+                      isAdministrator
+                          ? Icons.admin_panel_settings_outlined
+                          : Icons.person_outline_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppType.title,
+                        ),
+                        const SizedBox(height: AppSpace.xxs),
+                        Text(
+                          _userRoleLabel(user.role),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpace.md),
+              _UserActionTile(
+                icon: Icons.swap_horiz_rounded,
+                label: 'Cambiar rol',
+                action: _UserAction.changeRole,
+                onSelected: onSelected,
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              _UserActionTile(
+                icon: Icons.key_rounded,
+                label: 'Forzar restablecimiento',
+                action: _UserAction.forceReset,
+                onSelected: onSelected,
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              _UserActionTile(
+                icon: Icons.lock_open_rounded,
+                label: 'Desbloquear',
+                action: _UserAction.unlock,
+                onSelected: onSelected,
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              _UserActionTile(
+                icon: Icons.store_outlined,
+                label: 'Asignar sucursal',
+                action: _UserAction.assignBranch,
+                onSelected: onSelected,
+              ),
+              const SizedBox(height: AppSpace.xxs),
+              _UserActionTile(
+                icon: Icons.power_settings_new_rounded,
+                label: user.active ? 'Desactivar' : 'Reactivar',
+                action: _UserAction.toggleActive,
+                foregroundColor: toggleColor,
+                labelColor: toggleColor,
+                iconBackgroundColor: toggleBackground,
+                onSelected: onSelected,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _UserActionTile extends StatelessWidget {
+  const _UserActionTile({
+    required this.icon,
+    required this.label,
+    required this.action,
+    required this.onSelected,
+    this.foregroundColor = AppColors.primary,
+    this.labelColor = AppColors.onSurface,
+    this.iconBackgroundColor = AppColors.surfaceHighest,
+  });
+
+  final IconData icon;
+  final String label;
+  final _UserAction action;
+  final ValueChanged<_UserAction> onSelected;
+  final Color foregroundColor;
+  final Color labelColor;
+  final Color iconBackgroundColor;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.clear,
+    child: InkWell(
+      borderRadius: const BorderRadius.all(Radius.circular(AppRadius.md)),
+      onTap: () => onSelected(action),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: AppSize.touchTarget + AppSpace.xs,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: AppSpace.xxs),
+          child: Row(
+            children: [
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  color: iconBackgroundColor,
+                  shape: BoxShape.circle,
+                ),
+                child: SizedBox.square(
+                  dimension: AppSize.touchTarget,
+                  child: Icon(icon, color: foregroundColor),
+                ),
+              ),
+              const SizedBox(width: AppSpace.md),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    color: labelColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+@Preview(name: 'Acciones de usuario', size: Size(360, 640))
+Widget userActionsPreview() => Theme(
+  data: adminTheme(),
+  child: Material(
+    color: AppColors.surfaceHigh,
+    child: _UserActionsSheet(
+      user: ListedUser(
+        id: 'preview',
+        name: 'Junior Pujol',
+        email: 'junior@example.com',
+        role: 'Standard',
+        active: true,
+        createdAtUtc: DateTime.utc(2026, 11, 30),
+      ),
+      onSelected: (_) {},
+    ),
+  ),
+);
 
 @Preview(name: 'Tarjeta de usuario', size: Size(320, 245))
 Widget userCardPreview() => Theme(
@@ -405,86 +1006,127 @@ class _UserCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final role = switch (user.role) {
-      'Administrator' => 'Administrador',
-      'Standard' => 'Estándar',
-      '' => 'Sin rol',
-      final role => role,
-    };
+    final isAdministrator = user.isAdministrator;
+    final role = _userRoleLabel(user.role);
     final date = MaterialLocalizations.of(context)
         .formatCompactDate(user.createdAtUtc.toLocal());
 
     return AppCard(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.all(AppSpace.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.md,
-              AppSpace.sm,
-              AppSpace.sm,
-              AppSpace.sm,
-            ),
-            child: Row(
-              children: [
-                CircleAvatar(
-                  backgroundColor: colors.surfaceContainerHigh,
-                  foregroundColor: colors.onSurface,
-                  child: Icon(
-                    user.isAdministrator
-                        ? Icons.admin_panel_settings_outlined
-                        : Icons.person_outline_rounded,
-                  ),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: AppSize.shortcutIconBackground / 2,
+                backgroundColor: isAdministrator
+                    ? AppColors.primaryContainer
+                    : colors.surfaceContainerHigh,
+                foregroundColor: isAdministrator
+                    ? AppColors.primary
+                    : colors.onSurface,
+                child: Icon(
+                  isAdministrator
+                      ? Icons.admin_panel_settings_outlined
+                      : Icons.person_outline_rounded,
                 ),
-                const SizedBox(width: AppSpace.sm),
-                Expanded(
-                  child: Text(
-                    user.name.isEmpty ? 'Sin nombre' : user.name,
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ),
-                actions,
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpace.md,
-              0,
-              AppSpace.md,
-              AppSpace.md,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  user.email.isEmpty ? 'Sin correo electrónico' : user.email,
-                  style: theme.textTheme.bodyMedium,
-                ),
-                const SizedBox(height: AppSpace.xs),
-                Text('Fecha de alta: $date', style: theme.textTheme.bodyMedium),
-                const SizedBox(height: AppSpace.sm),
-                Wrap(
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.sm,
+              ),
+              const SizedBox(width: AppSpace.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    StatusChip(label: role, tone: AppStatusTone.info),
-                    StatusChip(
-                      label: user.active ? 'Activo' : 'Inactivo',
-                      tone: user.active
-                          ? AppStatusTone.success
-                          : AppStatusTone.danger,
-                      icon: user.active
-                          ? Icons.check_circle_outline
-                          : Icons.block_rounded,
+                    Text(
+                      user.name.isEmpty ? 'Sin nombre' : user.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: AppSpace.xxs),
+                    Text(
+                      user.email.isEmpty
+                          ? 'Sin correo electrónico'
+                          : user.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              const SizedBox(width: AppSpace.xs),
+              actions,
+            ],
+          ),
+          const SizedBox(height: AppSpace.md),
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              _UserRoleBadge(label: role, administrator: isAdministrator),
+              StatusChip(
+                label: user.active ? 'Activo' : 'Inactivo',
+                tone: user.active
+                    ? AppStatusTone.success
+                    : AppStatusTone.danger,
+                icon: user.active ? Icons.check_rounded : Icons.block_rounded,
+              ),
+              Text(
+                'Creación $date',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+String _userRoleLabel(String role) => switch (role) {
+  'Administrator' => 'Administrador',
+  'Standard' => 'Estándar',
+  '' => 'Sin rol',
+  final role => role,
+};
+
+class _UserRoleBadge extends StatelessWidget {
+  const _UserRoleBadge({required this.label, required this.administrator});
+
+  final String label;
+  final bool administrator;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = administrator
+        ? AppColors.primary
+        : AppColors.onSurfaceVariant;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: administrator
+            ? AppColors.primaryContainer
+            : AppColors.surfaceHigh,
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpace.sm,
+          vertical: AppSpace.xs,
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelLarge
+              ?.copyWith(color: foreground, fontWeight: FontWeight.w700),
+        ),
       ),
     );
   }

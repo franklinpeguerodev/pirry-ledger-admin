@@ -511,6 +511,17 @@ cambio al backend. La lista se recarga después de que el servidor confirma la o
 - **Usuarios:** lista de usuarios; creación con nombre, correo, contraseña y sucursal;
   cambio de rol; desactivar y reactivar; forzar restablecimiento de contraseña;
   desbloquear; y asignar sucursal.
+  La vista resume el total y los usuarios activos; cada tarjeta presenta nombre,
+  correo, rol, estado y fecha de creación. El botón de acciones abre una hoja
+  inferior con la identidad del usuario y sus operaciones disponibles. La cabecera
+  conserva la marca fija del shell y ofrece el retorno desde el contenido de Usuarios.
+  **Nuevo usuario** también se presenta en una hoja inferior con nombre, correo,
+  contraseña y sucursal.
+  No se muestran filtros por rol porque `GET /api/admin/users` no recibe ese criterio.
+  Verificación del agente del 1 de diciembre de 2026: `flutter analyze --no-pub`
+  no encontró incidencias. Las pruebas, la previsualización interactiva y la
+  revisión en teléfono/tablet, ambas orientaciones y texto ampliado quedan
+  pendientes para Franklin.
 - **Productos:** lista de productos y categorías; crear y editar categorías y
   subcategorías; crear y editar productos (nombre, descripción, precio y subcategoría);
   activar o desactivar productos; y gestionar la foto (sección 9.7).

@@ -129,6 +129,7 @@ class _AdminShellState extends ConsumerState<AdminShell> {
         path == '/products' ||
         path == '/products/categories' ||
         path == '/branches' ||
+        path == '/users' ||
         path == '/business-days';
     final brandedActionStyle = showBrandedHeader
         ? IconButton.styleFrom(
