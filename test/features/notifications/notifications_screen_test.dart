@@ -143,24 +143,15 @@ void main() {
         app(repository, const NotificationEmailPreference()),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(SwitchListTile));
+      await tester.tap(find.byType(Switch));
       await tester.pump();
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        true,
-      );
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).onChanged,
-        isNull,
-      );
+      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
+      expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNull);
       repository.saving!.complete();
       await tester.pumpAndSettle();
       expect(repository.enabled, true);
       expect(find.text('Preferencia rechazada.'), findsOneWidget);
-      expect(
-        tester.widget<SwitchListTile>(find.byType(SwitchListTile)).value,
-        true,
-      );
+      expect(tester.widget<Switch>(find.byType(Switch)).value, true);
     },
   );
 
@@ -181,7 +172,7 @@ void main() {
     expect(find.text('Página 2 · 51 correos'), findsOneWidget);
     expect(_paginationButton(tester, 'Anterior').onPressed, isNotNull);
     expect(_paginationButton(tester, 'Siguiente').onPressed, isNull);
-    final selector = find.byType(DropdownButtonFormField<EmailQueueStatus>);
+    final selector = find.text('Todos los estados');
     await tester.ensureVisible(selector);
     await tester.tap(selector);
     await tester.pumpAndSettle();
@@ -214,10 +205,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(NotificationsScreen), findsOneWidget);
     expect(find.byType(Dialog), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsOneWidget);
     final modal = tester.getRect(find.byType(NotificationsScreen));
-    expect(modal.height, lessThanOrEqualTo(440));
-    expect(modal.top, greaterThan(100));
-    expect(modal.bottom, lessThan(640));
+    expect(modal.width, greaterThan(320));
+    expect(modal.width, lessThanOrEqualTo(360));
+    expect(modal.height, greaterThan(600));
+    expect(modal.height, lessThanOrEqualTo(740));
+    expect(modal.top, greaterThanOrEqualTo(0));
+    expect(modal.bottom, lessThanOrEqualTo(740));
     expect(find.byType(ModalBarrier), findsWidgets);
     expect(find.text('Transferencia pendiente'), findsOneWidget);
     await tester.tap(find.text('Correo'));
@@ -293,7 +288,7 @@ void main() {
       expect(find.text('Correo de notificaciones'), findsOneWidget);
       await tester.tap(find.text('Envíos'));
       await tester.pumpAndSettle();
-      expect(find.text('Estado del envío'), findsOneWidget);
+      expect(find.text('Todos los estados'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(NotificationsScreen), findsNothing);

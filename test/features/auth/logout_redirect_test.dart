@@ -98,6 +98,43 @@ void expectLoggedOut(ProviderContainer container, AlmacenSimulado storage) {
 }
 
 void main() {
+  testWidgets('La cuenta muestra el perfil y sus acciones', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final storage = AlmacenSimulado();
+    final client = ClienteSimulado();
+    final container = await openApp(tester, storage, client);
+
+    await tester.tap(find.byTooltip('Mi cuenta'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Mi cuenta'), findsOneWidget);
+    expect(find.text('Nombre'), findsOneWidget);
+    expect(find.text('Administración'), findsOneWidget);
+    expect(find.text('Correo electrónico'), findsOneWidget);
+    expect(find.text('admin@example.com'), findsOneWidget);
+    expect(find.text('Rol'), findsOneWidget);
+    expect(find.text('Administrador'), findsNWidgets(2));
+    expect(
+      find.widgetWithText(FilledButton, 'Cambiar contraseña'),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(OutlinedButton, 'Cerrar sesión'),
+      findsOneWidget,
+    );
+    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Cambiar contraseña'));
+    await tester.pumpAndSettle();
+    expect(
+      container.read(routerProvider).routeInformationProvider.value.uri.path,
+      '/change-password',
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   for (final size in [
     const Size(390, 844),
     const Size(800, 1280),
