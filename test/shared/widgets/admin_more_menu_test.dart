@@ -57,7 +57,9 @@ List<AdminMoreMenuItem> menuItems() => [
 ];
 
 void main() {
-  for (final item in menuItems().where((item) => item.path != '/users')) {
+  for (final item in menuItems().where(
+    (item) => !['/users', '/permissions'].contains(item.path),
+  )) {
     testWidgets('Desde ${item.title} la flecha y Atrás regresan al inicio', (
       tester,
     ) async {
@@ -97,6 +99,29 @@ void main() {
     );
     expect(find.text('Pirry Ledger'), findsOneWidget);
     expect(find.text('Contenido de Usuarios'), findsOneWidget);
+  });
+
+  testWidgets('Permisos mantiene fija la marca en la cabecera del shell', (
+    tester,
+  ) async {
+    phone(tester);
+    final navigation = router(initial: '/permissions');
+    addTearDown(navigation.dispose);
+    await tester.pumpWidget(app(navigation));
+    await tester.pumpAndSettle();
+
+    final permissions = AdminShell.destinations.singleWhere(
+      (item) => item.path == '/permissions',
+    );
+    expect(
+      find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(AdminBrandMark),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Pirry Ledger'), findsOneWidget);
+    expect(find.text('Contenido de ${permissions.label}'), findsOneWidget);
   });
 
   testWidgets(
@@ -184,13 +209,13 @@ void main() {
     addTearDown(navigation.dispose);
     await tester.pumpWidget(app(navigation));
     await tester.pumpAndSettle();
-    final pending = navigation.push<void>('/permissions');
+    final pending = navigation.push<void>('/audit');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('backToMainMenu')));
     await tester.pumpAndSettle();
     await pending;
     expect(find.text('Contenido de Productos'), findsOneWidget);
-    final second = navigation.push<void>('/permissions');
+    final second = navigation.push<void>('/audit');
     await tester.pumpAndSettle();
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
