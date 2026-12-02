@@ -10,12 +10,14 @@ class AppBottomSheet extends StatelessWidget {
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
+    Color? backgroundColor,
   }) => showModalBottomSheet<T>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: AppColors.surface,
+    backgroundColor: backgroundColor ?? AppColors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
         top: Radius.circular(AppRadius.sheet),

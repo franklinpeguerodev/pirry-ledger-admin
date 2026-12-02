@@ -58,7 +58,7 @@ List<AdminMoreMenuItem> menuItems() => [
 
 void main() {
   for (final item in menuItems().where(
-    (item) => !['/users', '/permissions'].contains(item.path),
+    (item) => !['/users', '/permissions', '/audit'].contains(item.path),
   )) {
     testWidgets('Desde ${item.title} la flecha y Atrás regresan al inicio', (
       tester,
