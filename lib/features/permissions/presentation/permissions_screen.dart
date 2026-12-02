@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:pirry_ledger_core/core/http/api_exception.dart';
 import 'package:go_router/go_router.dart';
+import 'package:pirry_ledger_admin/core/theme/app_tokens.dart';
 import 'package:pirry_ledger_admin/features/permissions/data/permission_models.dart';
 import 'package:pirry_ledger_admin/providers.dart';
 import 'package:pirry_ledger_admin/shared/widgets/confirmation_dialog.dart';
@@ -145,45 +146,6 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
     }
   }
 
-  Future<void> _create() async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (ctx) {
-        final c = TextEditingController();
-        return AlertDialog(
-          title: const Text('Crear solicitud de permiso'),
-          content: TextField(
-            controller: c,
-            decoration: const InputDecoration(labelText: 'Permiso solicitado'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, c.text),
-              child: const Text('Crear'),
-            ),
-          ],
-        );
-      },
-    );
-    if (name == null || name.trim().isEmpty) return;
-    try {
-      await ref.read(permissionsRepositoryProvider).create(name.trim());
-      if (!mounted) return;
-      ref.invalidate(openSalesProvider);
-      ref.invalidate(notificationInboxProvider);
-      await _load();
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e is ApiException ? e.message : 'Error.')),
-      );
-    }
-  }
-
   Widget _list(List<PermissionRequest> requests, {required bool showActions}) {
     final items = requests
         .where(
@@ -193,15 +155,20 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
         )
         .toList();
     if (items.isEmpty) {
-      return RefreshPlaceholder(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Text(
-              widget.invoiceId == null ? 'Sin solicitudes.' : 'No hay solicitudes para esta factura. El emisor solicita la anulación desde la app de caja.',
+      if (widget.invoiceId != null) {
+        return const RefreshPlaceholder(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.all(AppSpace.md),
+              child: Text(
+                'No hay solicitudes para esta factura. El emisor solicita la anulación desde la app de caja.',
+              ),
             ),
           ),
-        ),
+        );
+      }
+      return RefreshPlaceholder(
+        child: _PermissionsEmptyState(pending: showActions),
       );
     }
     return ListView.separated(
@@ -255,70 +222,319 @@ class _PermissionsScreenState extends ConsumerState<PermissionsScreen>
 
   @override
   Widget build(BuildContext context) {
+    final title = widget.invoiceId == null
+        ? 'Permisos'
+        : 'Anulación de factura';
+    final onBack =
+        AdminShellHeaderScope.backActionOf(context) ??
+        () => Navigator.of(context).maybePop();
     return AdminShellPage(
-      title: widget.invoiceId == null ? 'Permisos' : 'Anulación de factura',
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.bar_chart),
-          tooltip: 'Ver reportes de ventas',
-          onPressed: () => context.go('/reports'),
+      title: title,
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            maxWidth: AppSize.screenContentMaxWidth,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpace.screen,
+                  AppSpace.sm,
+                  AppSpace.screen,
+                  AppSpace.md,
+                ),
+                child: _PermissionsHeading(title: title, onBack: onBack),
+              ),
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  AppSpace.screen,
+                  0,
+                  AppSpace.screen,
+                  AppSpace.md,
+                ),
+                child: _PermissionsTabs(
+                  controller: _tabs,
+                  pendingCount: _pending.length,
+                  mineCount: _mine.length,
+                ),
+              ),
+              Expanded(
+                child: RefreshableBody(
+                  onRefresh: () async {
+                    if (!_resolving) await _load();
+                  },
+                  child: _loading
+                      ? const RefreshPlaceholder(
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      : _error != null
+                      ? RefreshPlaceholder(
+                          child: Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(_error!),
+                                const SizedBox(height: AppSpace.sm),
+                                FilledButton(
+                                  onPressed: _load,
+                                  child: const Text('Reintentar'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : TabBarView(
+                          controller: _tabs,
+                          children: [
+                            _list(_pending, showActions: true),
+                            _list(_mine, showActions: false),
+                          ],
+                        ),
+                ),
+              ),
+            ],
+          ),
         ),
-      ],
-      body: Column(
+      ),
+    );
+  }
+}
+
+class _PermissionsHeading extends StatelessWidget {
+  const _PermissionsHeading({required this.title, required this.onBack});
+
+  final String title;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    spacing: AppSpace.sm,
+    children: [
+      IconButton.filledTonal(
+        key: const Key('backToMainMenu'),
+        tooltip: 'Volver',
+        onPressed: onBack,
+        style: IconButton.styleFrom(
+          backgroundColor: AppColors.surface,
+          foregroundColor: AppColors.onSurface,
+          minimumSize: const Size.square(AppSize.touchTarget),
+        ),
+        icon: const Icon(Icons.arrow_back_rounded),
+      ),
+      Expanded(
+        child: Semantics(
+          header: true,
+          child: Text(title, style: AppType.screenTitle),
+        ),
+      ),
+    ],
+  );
+}
+
+class _PermissionsTabs extends StatelessWidget {
+  const _PermissionsTabs({
+    required this.controller,
+    required this.pendingCount,
+    required this.mineCount,
+  });
+
+  final TabController controller;
+  final int pendingCount;
+  final int mineCount;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    decoration: const BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.all(Radius.circular(AppRadius.pill)),
+    ),
+    padding: const EdgeInsets.all(AppSpace.xxs),
+    child: AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) => Row(
+        spacing: AppSpace.xxs,
         children: [
-          Material(
-            color: Theme.of(context).colorScheme.surface,
-            child: TabBar(
-              controller: _tabs,
-              tabs: const [
-                Tab(text: 'Pendientes'),
-                Tab(text: 'Mías'),
-              ],
+          Expanded(
+            child: _PermissionTabButton(
+              keyName: 'pending',
+              label: 'Pendientes',
+              count: pendingCount,
+              selected: controller.index == 0,
+              onPressed: () => controller.animateTo(0),
             ),
           ),
           Expanded(
-            child: RefreshableBody(
-              onRefresh: () async {
-                if (!_resolving) await _load();
-              },
-              child: _loading
-                  ? const RefreshPlaceholder(
-                      child: Center(child: CircularProgressIndicator()),
-                    )
-                  : _error != null
-                  ? RefreshPlaceholder(
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!),
-                            const SizedBox(height: 12),
-                            FilledButton(
-                              onPressed: _load,
-                              child: const Text('Reintentar'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : TabBarView(
-                      controller: _tabs,
-                      children: [
-                        _list(_pending, showActions: true),
-                        _list(_mine, showActions: false),
-                      ],
-                    ),
+            child: _PermissionTabButton(
+              keyName: 'mine',
+              label: 'Más',
+              count: mineCount,
+              selected: controller.index == 1,
+              onPressed: () => controller.animateTo(1),
             ),
           ),
         ],
       ),
-      floatingActionButton: widget.invoiceId != null
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: _create,
-              icon: const Icon(Icons.add_moderator_outlined),
-              label: const Text('Nueva solicitud'),
+    ),
+  );
+}
+
+class _PermissionTabButton extends StatelessWidget {
+  const _PermissionTabButton({
+    required this.keyName,
+    required this.label,
+    required this.count,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String keyName;
+  final String label;
+  final int count;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: '$label, $count',
+    child: Material(
+      key: Key('permission-tab-background-$keyName'),
+      color: selected ? AppColors.brandPanel : AppColors.clear,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        key: Key('permission-tab-$keyName'),
+        borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
+        onTap: onPressed,
+        child: SizedBox(
+          width: double.infinity,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: AppSize.primaryButton),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpace.xs,
+                vertical: AppSpace.xs,
+              ),
+              child: Center(
+                child: _PermissionSegmentLabel(
+                  label: label,
+                  count: count,
+                  selected: selected,
+                ),
+              ),
             ),
-    );
-  }
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _PermissionSegmentLabel extends StatelessWidget {
+  const _PermissionSegmentLabel({
+    required this.label,
+    required this.count,
+    required this.selected,
+  });
+
+  final String label;
+  final int count;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        label,
+        style: AppType.section.copyWith(
+          color: selected ? AppColors.onSurface : AppColors.onSurfaceVariant,
+        ),
+      ),
+      const SizedBox(width: AppSpace.xs),
+      Container(
+        constraints: const BoxConstraints(
+          minWidth: AppSize.touchTarget / 2,
+          minHeight: AppSize.touchTarget / 2,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.brandPanelInset
+              : AppColors.surfaceHighest,
+          borderRadius: const BorderRadius.all(Radius.circular(AppRadius.pill)),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          '$count',
+          style: AppType.body.copyWith(
+            color: selected ? AppColors.onSurface : AppColors.onSurfaceVariant,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+class _PermissionsEmptyState extends StatelessWidget {
+  const _PermissionsEmptyState({required this.pending});
+
+  final bool pending;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpace.lg),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: AppSize.emptyStateTextMaxWidth,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: AppSize.touchTarget + AppSpace.xl + AppSpace.xs,
+              height: AppSize.touchTarget + AppSpace.xl + AppSpace.xs,
+              decoration: const BoxDecoration(
+                color: AppColors.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                pending ? Icons.schedule_rounded : Icons.near_me_outlined,
+                color: AppColors.primary,
+                size: AppSize.icon + AppSpace.xxs,
+              ),
+            ),
+            const SizedBox(height: AppSpace.lg),
+            Semantics(
+              header: true,
+              child: Text(
+                pending
+                    ? 'Sin solicitudes pendientes'
+                    : 'No has hecho solicitudes',
+                textAlign: TextAlign.center,
+                style: AppType.title,
+              ),
+            ),
+            const SizedBox(height: AppSpace.md),
+            Text(
+              pending
+                  ? 'Cuando alguien pida un permiso, aparecerá aquí para que lo revises.'
+                  : 'Pide un permiso y podrás seguir aquí su estado.',
+              textAlign: TextAlign.center,
+              style: AppType.section.copyWith(
+                color: AppColors.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }

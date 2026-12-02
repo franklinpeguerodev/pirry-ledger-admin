@@ -42,6 +42,7 @@ abstract final class AppSize {
   static const screenContentMaxWidth = 720.0;
   static const touchTarget = 48.0;
   static const primaryButton = 56.0;
+  static const emptyStateTextMaxWidth = 480.0;
   static const icon = 24.0;
   static const shortcutIconBackground = 48.0;
   static const shortcutMinWidth = 96.0;

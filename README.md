@@ -498,10 +498,22 @@ Endpoints de este módulo: sección 12.
 
 ### 9.4 Permisos
 
-La pantalla de Permisos lista las solicitudes pendientes y las propias. Permite crear
-una solicitud (`POST /api/permissions/requests`), aprobarla y rechazarla. El rechazo
-exige un motivo. La aprobación de una anulación es la que dispara la operación en el
-backend (sección 9.2).
+La pantalla de Permisos lista las solicitudes pendientes y las propias; permite
+aprobarlas y rechazarlas. El rechazo exige un motivo. La aprobación de una anulación
+es la que dispara la operación en el backend (sección 9.2). Las solicitudes se crean
+al intentar una operación que requiere un permiso aún no concedido.
+
+La vista distingue **Pendientes** de **Más** (solicitudes propias), muestra el conteo
+de cada lista y presenta estados vacíos diferentes. La opción seleccionada ocupa su
+mitad completa de la píldora. La cabecera mantiene fija la marca del shell. Desde una
+solicitud de anulación se mantiene el acceso al detalle de la factura. Reportes sigue
+disponible desde la navegación principal. No se ofrece creación manual desde Admin.
+
+Verificación del agente del 1 de diciembre de 2026: `flutter analyze --no-pub` pasó
+sin incidencias. Las pruebas Flutter y la revisión en teléfono/tablet, ambas
+orientaciones y texto ampliado quedan pendientes para Franklin. Las referencias no
+indican dimensiones en dp, escala de texto ni ajuste de movimiento; esas mediciones
+también quedan pendientes de la revisión en dispositivo.
 
 ### 9.5 Usuarios, productos y sucursales
 
